@@ -15,9 +15,11 @@ and the test harness.
   [docs/trainer/testing.md](docs/trainer/testing.md).
 - Use only your own runs and do not disrupt other players, the server or the
   game's normal operation.
-- The trainer bundle is **takeover-only**. It never launches a browser,
-  navigates, clicks **Play**, reconnects or creates a run. Do not add any of
-  those actions to `src/trainer/`.
+- The trainer bundle never launches a browser, navigates, reconnects or starts
+  a run automatically. Its only allowed game-start path is the explicit user
+  press on the panel's **Start run** / **Play again** button in
+  `src/trainer/interface/55-start.js`, which invokes the game's own start
+  callback; it must never start on launch, death or a timer.
 - The production launcher (`slither_bot.py` / `src/launcher/`) may launch a
   fresh browser and open the game page, but must never click **Play**, start or
   restart a run, reconnect, or send game actions. It must preserve the request
@@ -85,8 +87,8 @@ python -m playwright install chromium
    ```
 
    Expected counts are `31/31` modes, `35/35` takeover checks, `42/42`
-   hunt/radar/map/UI checks and `14/14` launcher guard checks per browser. The
-   benchmark is informational.
+   hunt/radar/map/UI checks, `14/14` launcher guard checks and `73/73` panel
+   start/responsive/mobile checks per browser. The benchmark is informational.
 5. **Run a live check** when the change affects behaviour rather than only UI or
    tests. See [Live validation](#live-validation).
 
@@ -123,6 +125,9 @@ python tests/trainer/suites/test_hunt_radar.py
 # Launcher guards, cookie/social cleanup and input lock (offline fixture)
 python tests/trainer/suites/test_launcher.py
 
+# Panel start/Play again, nickname, pending state and mobile/touch layout
+python tests/trainer/suites/test_panel.py
+
 # FPS benchmark
 python tests/trainer/suites/bench.py
 ```
@@ -141,24 +146,28 @@ Live runs are evidence, not a unit test. A useful report includes:
 
 ### Manual protocol
 
-1. For takeover evidence, open <https://slither.io> yourself and start a run
-   with nickname `test` when a generic nickname is appropriate. Start the run
-   **before** injecting because the trainer locks direct page input.
-2. Build with `python scripts/build.py`, then inject `dist/trainer.js` through
-   DevTools. Alternatively use the launcher (`python slither_bot.py`) for its
-   no-run-started, locked-tab start-screen smoke check.
-3. Click **Take over** and confirm the panel says `Takeover active`.
-4. Let the run continue until a real death or the chosen time limit. Do not
-   click **Play Again** from the trainer or launcher; neither has such an action.
-5. Release or let death stop control, then record the values above. Direct tab
+1. For takeover evidence, open <https://slither.io> yourself. Build with
+   `python scripts/build.py`, then inject `dist/trainer.js` through DevTools
+   (on the start screen or during a live run) or use the launcher
+   (`python slither_bot.py`) for its no-auto-run, locked-tab smoke check.
+2. On the start screen optionally enter nickname `test` in the panel and click
+   **Start run**; confirm the launcher/panel does not start until that explicit
+   press. Once live, click **Take over** and confirm the panel says
+   `Takeover active`.
+3. Let the run continue until a real death or the chosen time limit. Death must
+   leave the death screen untouched; do not click the panel's **Play again**
+   unless testing that explicit action.
+4. Release or let death stop control, then record the values above. Direct tab
    input stays locked to the panel.
-6. Save only curated screenshots. Keep probe logs, traces and temporary death
+5. Save only curated screenshots. Keep probe logs, traces and temporary death
    captures out of git; they are covered by `.gitignore`.
 
 The production launcher opens the page and guards it, but must never click
-**Play**, start a run or reconnect. Offline tests use local fixtures. Any
-throwaway automation that starts a run for validation must remain outside the
-production paths and must not be required by the trainer or launcher.
+**Play**, start a run or reconnect. The trainer's only start path is the
+explicit panel press, never an automatic restart. Offline tests use local
+fixtures. Any throwaway automation that starts a run for validation must remain
+outside the production paths and must not be required by the trainer or
+launcher.
 
 ## Planner and safety guidelines
 
@@ -188,9 +197,12 @@ production paths and must not be required by the trainer or launcher.
 - Restore every game handler or global changed during takeover. The permanent
   capture/CSS page-input lock stays active for the session and must continue to
   allow only panel events and panel hotkeys.
-- Never add `play_btn`, `resetGame`, `connect` or reconnect calls to the trainer
-  or launcher. The launcher may only open the page, install guards and inject
-  the trainer bundle.
+- Never add automatic `play_btn`, `resetGame`, `connect` or reconnect calls to
+  the trainer or launcher. The only allowed game-start bridge is the explicit
+  panel **Start run** / **Play again** action in
+  `src/trainer/interface/55-start.js`, triggered by a user press and calling the
+  page's own start callback directly. The launcher may only open the page,
+  install guards and inject the trainer bundle.
 - Keep launcher overlay cleanup reject-only: never click Accept, Agree or a
   social Like/Follow control.
 
@@ -207,11 +219,12 @@ absolute paths in tracked files. Use relative repository paths.
       `--check` passes.
 - [ ] `node --check dist/trainer.js` passes.
 - [ ] Generated `dist/trainer.js` remains untracked and gitignored.
-- [ ] Full Chrome suite passes (`31/31`, `35/35`, `42/42`, `14/14`).
-- [ ] Full Edge suite passes (`31/31`, `35/35`, `42/42`, `14/14`).
+- [ ] Full Chrome suite passes (`31/31`, `35/35`, `42/42`, `14/14`, `73/73`).
+- [ ] Full Edge suite passes (`31/31`, `35/35`, `42/42`, `14/14`, `73/73`).
 - [ ] New behaviour has a focused failing-before/passing-after test.
-- [ ] The launcher only opens the page and never clicks **Play**/starts or
-      reconnects a run; the trainer bundle adds no launch or navigation action.
+- [ ] The launcher never clicks **Play**, starts/reconnects a run, or sends
+      socket actions; the trainer starts only from the explicit panel press and
+      adds no launch or navigation action.
 - [ ] Cookie rejection remains reject-only; social/like widgets stay removed.
 - [ ] Takeover, release, death, permanent page-input lock and panel usability
       still work.

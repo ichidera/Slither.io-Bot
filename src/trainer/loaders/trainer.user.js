@@ -2,7 +2,7 @@
 // @name         Slither.io Trainer Panel
 // @namespace    https://github.com/ichidera/Slither.io-Bot
 // @version      0.4.0
-// @description  Injects a control panel that takes over your current slither.io run with radar, threat-aware steering, peer hunting, map exploration and corpse feasts. It never starts a new session.
+// @description  Injects a panel with radar, threat-aware steering, peer hunting, map exploration and corpse feasts. Starts or replays a run only when you press its explicit Start run / Play again button.
 // @author       ichidera
 // @license      MIT
 // @match        *://slither.io/*

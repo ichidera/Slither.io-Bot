@@ -68,18 +68,24 @@
     stubHandlers = null;
   }
 
+  function dragMatches(e) {
+    if (!drag) return false;
+    if (drag.pointerId === undefined || e.pointerId === undefined) return true;
+    return drag.pointerId === e.pointerId;
+  }
+
   function onShieldEvent(e) {
     // Dragging the panel tracks the pointer outside the host, but the wall of
     // page input still holds: route drag pointer events internally instead of
     // letting them propagate to page listeners.
     if (drag) {
-      if (e.type === 'pointermove') {
+      if (e.type === 'pointermove' && dragMatches(e)) {
         if (e.cancelable) e.preventDefault();
         e.stopImmediatePropagation();
         onDragMove(e);
         return;
       }
-      if (e.type === 'pointerup' || e.type === 'pointercancel') {
+      if ((e.type === 'pointerup' || e.type === 'pointercancel') && dragMatches(e)) {
         if (e.cancelable) e.preventDefault();
         e.stopImmediatePropagation();
         onDragEnd(e);

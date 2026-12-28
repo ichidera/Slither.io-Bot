@@ -127,11 +127,12 @@ def main():
         s = state(page)
         check("page input stays shielded after release", s["gameMoves"] == before, f'{before} -> {s["gameMoves"]}')
 
-        # Moving over or clicking the panel while idle must not steer or boost.
+        # Moving over or clicking a neutral panel area while idle must not steer,
+        # boost or trigger a takeover action.
         before = s["gameDowns"]
         before_moves = s["gameMoves"]
-        box = shadow(page, "(() => { const r = root.getElementById('panel').getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}; })()")
-        page.mouse.move(box["x"] + box["w"] / 2, box["y"] + 80)
+        box = shadow(page, "(() => { const r = root.getElementById('radar').getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}; })()")
+        page.mouse.move(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
         page.wait_for_timeout(120)
         s = state(page)
         check(
@@ -139,10 +140,14 @@ def main():
             s["gameMoves"] == before_moves,
             f'{before_moves} -> {s["gameMoves"]}',
         )
-        page.mouse.click(box["x"] + box["w"] / 2, box["y"] + 80)
+        page.mouse.click(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
         page.wait_for_timeout(120)
         s = state(page)
-        check("panel click shielded", s["gameDowns"] == before, f'{before} -> {s["gameDowns"]}')
+        check(
+            "panel click shielded",
+            s["gameDowns"] == before and not s["takeover"] and not s["armed"],
+            f'{before} -> {s["gameDowns"]}, takeover={s["takeover"]}, armed={s["armed"]}',
+        )
 
         # Direct tab input is locked permanently: typing, clicking Play and
         # clicking page controls must do nothing, while the panel still works.

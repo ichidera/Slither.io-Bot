@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trainer start fixture</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: sans-serif; }
+  #pagePlay, #nick { position: fixed; left: 16px; }
+  #pagePlay { top: 16px; }
+  #nick { top: 60px; width: 160px; }
+</style>
+</head>
+<body>
+<button id="pagePlay" type="button">Play</button>
+<input id="nick" type="text" value="">
+<script>
+(function () {
+  window.__playClicks = 0;
+  window.__startedNick = '';
+  window.__pageClicks = 0;
+  window.__pagePointers = 0;
+  window.__pageTouches = 0;
+  window.__pageKeys = 0;
+  window.playing = false;
+  window.slither = null;
+  window.slithers = [];
+  window.foods = [];
+
+  window.addEventListener('click', function () { window.__pageClicks++; });
+  ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(function (type) {
+    window.addEventListener(type, function () { window.__pagePointers++; });
+  });
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (type) {
+    window.addEventListener(type, function () { window.__pageTouches++; });
+  });
+  window.addEventListener('keydown', function () { window.__pageKeys++; });
+
+  window.play_btn = {
+    disabled: false,
+    elem: {
+      onclick: function () {
+        if (window.play_btn.disabled) return;
+        window.__playClicks++;
+        window.__startedNick = document.getElementById('nick').value;
+        window.play_btn.disabled = true;
+      }
+    }
+  };
+
+  document.getElementById('pagePlay').addEventListener('click', function (e) {
+    window.play_btn.elem.onclick(e);
+  });
+})();
+</script>
+</body>
+</html>

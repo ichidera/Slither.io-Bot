@@ -63,6 +63,9 @@ python tests/trainer/suites/test_hunt_radar.py
 # 14 launcher guard checks: URL blocking, no auto-Play, cookie/social cleanup and input lock
 python tests/trainer/suites/test_launcher.py
 
+# 73 panel start/Play again, nickname, pending, armed takeover and responsive/mobile checks
+python tests/trainer/suites/test_panel.py
+
 # planner FPS with a synthetic crowd
 python tests/trainer/suites/bench.py
 python tests/trainer/suites/bench.py --enemies 24 --segments 140 --min-fps 50
@@ -84,6 +87,19 @@ and dynamically added Like/social widgets are removed, page pointer/keyboard
 input is locked, and panel controls still receive pointer input. The takeover
 suite also checks that dragging the panel header works without leaking pointer
 events to page listeners.
+
+`test_panel.py` runs `start.html` and checks that no run starts automatically,
+an explicit panel **Start run** invokes the game callback once and syncs the
+optional nickname, duplicate clicks are blocked while pending, a live run hides
+the start control and does not auto-take over, **Play again** after death is
+explicit-only, armed takeover attaches only after an explicit start, and missing
+start API disables the button. Its mobile cases cover portrait (`390x844`),
+landscape (`844x390`) and small (`320x568`) emulation plus slither.io's
+`initial-scale=0.7` page scale: viewport fit, no horizontal overflow, 44 px
+buttons, 40 px icons, scrollable controls, compact radar, hidden restore tab
+placement, touch start taps and header drag without page event leakage. Layout
+and Start activation were also checked on a connected Android device running
+Chrome 104 at page scale `0.7`.
 
 ## Body regression scenarios
 
@@ -141,6 +157,7 @@ test_modes.py       31/31 modes passed (Chrome and Edge)
 test_takeover.py    35/35 checks passed (Chrome and Edge)
 test_hunt_radar.py  42/42 checks passed (Chrome and Edge)
 test_launcher.py    14/14 checks passed (Chrome and Edge)
+test_panel.py       73/73 checks passed (Chrome and Edge)
 bench.py             60 fps, 5 enemies x 120 points (Chrome and Edge)
 ```
 

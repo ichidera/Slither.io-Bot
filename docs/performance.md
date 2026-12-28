@@ -4,12 +4,12 @@ This file records measured browser-trainer runs. Scores are the game's displayed
 per-run values, not cumulative across sessions. Server population, spawn
 geometry and other players' steering are uncontrolled variables.
 
-The trainer is **takeover-only**. A person or validation harness starts the
-run; the trainer attaches to that live snake. The production launcher
-(`slither_bot.py`) opens the game page and locks tab input to the panel, but it
-never clicks **Play** or creates a run. Test automation may start the browser
-and click **Play** for a validation run, but that automation is not part of the
-production launcher or trainer and is not required at runtime.
+The production launcher (`slither_bot.py`) opens the game page and locks tab
+input to the panel, but it never clicks **Play** or creates a run. Starting a
+run is always explicit: either a person presses the panel's **Start run** /
+**Play again** button (which invokes the game's own start callback only on that
+click) or a validation harness starts the run externally. Nothing starts on
+launch, death or a timer.
 
 For offline validation, see [testing.md](trainer/testing.md).
 
@@ -30,7 +30,8 @@ best-observed v0.4.0 run is `180.8 s`, released while alive, with trainer length
 | `NO-DEATH` | The run reached the selected observation limit without a death. |
 
 A run that died is recorded as `DIED` even if the page remains open on the death
-screen. The trainer never clicks **Play Again**.
+screen. The trainer leaves **Play again** untouched unless the user explicitly
+presses the panel button.
 
 ---
 
@@ -88,8 +89,9 @@ could complete. None was a wall collision or a takeover failure.
 
 The best v0.3.0 run beat the earlier `213` displayed-length result and was
 released alive. It did not reach rank `1`. The death-screen check confirmed that
-the trainer stops control and leaves **Play Again** untouched; it does not
-restart the game.
+the trainer stops control and, at that version, left **Play Again** untouched;
+the current panel adds an explicit **Play again** button but still never
+restarts automatically.
 
 The tail-bait attempt exercised the held-line behavior but ended against a
 larger boosting snake. No live kill was confirmed.

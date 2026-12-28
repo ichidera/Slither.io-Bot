@@ -3,24 +3,27 @@
   var shadow = null;
   var els = {};
   var drag = null;
+  var hostRectsIncludeZoom = true;
 
   function buildPanel() {
     host = document.createElement('div');
     host.id = 'slither-trainer-host';
-    host.style.cssText = 'position:fixed;top:16px;right:16px;z-index:2147483647;pointer-events:none;';
+    host.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;';
+    syncViewportScale();
     shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = [
       '<style>',
-      ':host{color-scheme:dark;}',
+      ':host{top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));color-scheme:dark;}',
       '[hidden]{display:none !important;}',
       '*{box-sizing:border-box;}',
-      '.panel{width:318px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);display:flex;flex-direction:column;',
+      '.panel{width:318px;max-width:calc(var(--vvw, 100vw) - 32px);',
+      'max-height:calc(var(--vvh, 100vh) - 32px);display:flex;flex-direction:column;',
       'background:linear-gradient(180deg,rgba(17,26,36,.97),rgba(9,14,20,.97));',
       'border:1px solid #24384c;border-radius:12px;',
       'box-shadow:0 20px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.04);',
       'color:#dbe7f3;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;',
       'overflow:hidden;pointer-events:auto;user-select:none;}',
-      '.hdr{display:flex;align-items:center;gap:8px;padding:10px 10px 9px;border-bottom:1px solid #1e2e3e;',
+      '.hdr{display:flex;align-items:center;gap:8px;min-height:40px;padding:10px 10px 9px;border-bottom:1px solid #1e2e3e;',
       'cursor:grab;touch-action:none;background:rgba(255,255,255,.015);}',
       '.hdr:active{cursor:grabbing;}',
       '.dot{width:8px;height:8px;border-radius:50%;background:#64748b;box-shadow:0 0 0 3px rgba(100,116,139,.12);flex:none;}',
@@ -33,7 +36,8 @@
       '.icon{width:20px;height:20px;border:1px solid #26384a;border-radius:5px;background:#101a24;',
       'color:#9fb3c8;cursor:pointer;font:12px/1 ui-monospace,monospace;padding:0;flex:none;}',
       '.icon:hover{color:#fff;border-color:#3a5570;}',
-      '.body{padding:10px;overflow:auto;}',
+      '.body{flex:1 1 auto;min-height:0;padding:10px;overflow:auto;overscroll-behavior:contain;',
+      '-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#2b4257 transparent;}',
       '.statusrow{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:9px;}',
       '.status{font-size:11px;color:#a9bdd1;min-width:0;}',
       '.status[data-kind="active"]{color:#a7f3d0;}',
@@ -52,6 +56,21 @@
       '.pill[data-mode="bait"]{color:#fbcfe8;border-color:#7e2b5a;background:#280d1d;}',
       '.pill[data-mode="explore"]{color:#a5f3fc;border-color:#155e75;background:#08212b;}',
       '.pill[data-mode="cruise"]{color:#bae6fd;border-color:#1d4f6b;background:#0c1c26;}',
+      '.runbar{display:flex;align-items:stretch;gap:6px;margin-bottom:8px;}',
+      '.nick{flex:1 1 auto;min-width:0;padding:6px 8px;border-radius:7px;border:1px solid #1c2c3b;',
+      'background:#0b131c;color:#e8f3ff;font:inherit;user-select:text;-webkit-user-select:text;outline:none;}',
+      '.nick::placeholder{color:#526a80;}',
+      '.nick:focus{border-color:#2dd4bf;box-shadow:0 0 0 2px rgba(45,211,191,.14);}',
+      'button{font:inherit;}',
+      '.btn{flex:1;min-width:0;min-height:30px;padding:7px 8px;border-radius:7px;border:1px solid #2a4055;',
+      'background:#101b26;color:#c9dcee;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.btn:hover:not(:disabled){border-color:#3d5c78;color:#fff;}',
+      '.btn:disabled{opacity:.45;cursor:default;}',
+      '.btn.primary{border-color:#1c7f72;background:linear-gradient(180deg,#0f766e,#0b5f59);',
+      'color:#eafffb;font-weight:700;}',
+      '.btn.primary:hover:not(:disabled){border-color:#2dd4bf;}',
+      '.btn.ghost{flex:0 0 92px;}',
+      '.btn.start{flex:0 0 auto;min-width:96px;padding-left:10px;padding-right:10px;}',
       '.targetline{margin:-3px 0 8px;min-height:12px;color:#71889d;font-size:9px;letter-spacing:.02em;',
       'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.targetline[data-kind="hunt"]{color:#fda4af;}',
@@ -64,32 +83,55 @@
       '.stat span{display:block;font-size:9px;color:#6f859b;letter-spacing:.06em;text-transform:uppercase;}',
       '.radarwrap{position:relative;width:190px;height:190px;margin:0 auto 9px;border:1px solid #1c2c3b;',
       'border-radius:8px;overflow:hidden;background:#081018;}',
-      '.radar{display:block;width:190px;height:190px;}',
+      '.radar{display:block;width:100%;height:100%;}',
       '.radarlabel{position:absolute;right:6px;bottom:4px;font-size:8px;color:#4d657a;letter-spacing:.06em;}',
       '.actions{display:flex;gap:6px;margin-bottom:8px;}',
-      'button{font:inherit;}',
-      '.btn{flex:1;padding:7px 8px;border-radius:7px;border:1px solid #2a4055;background:#101b26;',
-      'color:#c9dcee;cursor:pointer;}',
-      '.btn:hover:not(:disabled){border-color:#3d5c78;color:#fff;}',
-      '.btn:disabled{opacity:.45;cursor:default;}',
-      '.btn.primary{border-color:#1c7f72;background:linear-gradient(180deg,#0f766e,#0b5f59);',
-      'color:#eafffb;font-weight:700;}',
-      '.btn.primary:hover:not(:disabled){border-color:#2dd4bf;}',
-      '.btn.ghost{flex:0 0 92px;}',
       '.check{display:flex;align-items:center;gap:6px;color:#93a9be;font-size:11px;margin:5px 0;cursor:pointer;}',
-      '.check input{accent-color:#14b8a6;}',
-      '.slider{display:grid;grid-template-columns:52px 1fr 28px;align-items:center;gap:6px;',
+      'input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:#14b8a6;}',
+      'input[type=range]{--thumb:16px;flex:1;min-width:0;height:24px;margin:0;background:transparent;accent-color:#14b8a6;}',
+      'input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:#22384c;}',
+      'input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--thumb);height:var(--thumb);',
+      'margin-top:calc((4px - var(--thumb)) / 2);border-radius:50%;background:#2dd4bf;border:2px solid #06201f;}',
+      'input[type=range]::-moz-range-track{height:4px;border-radius:999px;background:#22384c;}',
+      'input[type=range]::-moz-range-thumb{width:var(--thumb);height:var(--thumb);border-radius:50%;',
+      'background:#2dd4bf;border:2px solid #06201f;}',
+      '.slider{display:grid;grid-template-columns:52px minmax(0,1fr) 28px;align-items:center;gap:6px;',
       'color:#93a9be;font-size:10px;margin:6px 0;}',
-      '.slider input{width:100%;accent-color:#14b8a6;}',
+      '.slider input{width:100%;min-width:0;}',
       '.slider output{text-align:right;color:#cfe2f2;}',
       '.hint{margin-top:8px;padding-top:7px;border-top:1px solid #1b2a38;color:#5e7388;font-size:9px;line-height:1.7;}',
       '.hint kbd{display:inline-block;padding:0 3px;border:1px solid #2b4055;border-radius:3px;',
       'background:#0b141d;color:#8fa6bb;font:9px ui-monospace,monospace;}',
       '.note{margin-top:5px;color:#4f657a;font-size:9px;}',
-      '.tab{position:fixed;top:16px;right:16px;width:38px;height:38px;border-radius:50%;',
-      'border:1px solid #2dd4bf;background:#0b1a1a;color:#5eead4;font:700 15px ui-monospace,monospace;',
-      'cursor:pointer;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,.5);}',
+      '.tab{position:fixed;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));',
+      'width:38px;height:38px;border-radius:50%;border:1px solid #2dd4bf;background:#0b1a1a;color:#5eead4;',
+      'font:700 15px ui-monospace,monospace;cursor:pointer;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,.5);}',
       '.tab:hover{background:#0f2a28;}',
+      '@media (max-width:600px), (pointer:coarse){',
+      '  :host{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));}',
+      '  .panel{width:min(360px,calc(var(--vvw, 100vw) - 16px));',
+      '  max-width:calc(var(--vvw, 100vw) - 16px);max-height:calc(var(--vvh, 100vh) - 16px);}',
+      '  .hdr{padding:8px;gap:6px;min-height:52px;}',
+      '  .icon{width:40px;height:40px;font-size:16px;}',
+      '  .title{font-size:10.5px;letter-spacing:.08em;}',
+      '  .ver{font-size:9px;}',
+      '  .nick{font-size:16px;padding:8px 10px;min-height:44px;}',
+      '  .btn{min-height:44px;padding:9px 8px;}',
+      '  .btn.start{min-width:104px;}',
+      '  .btn.ghost{flex:0 0 96px;}',
+      '  .check{min-height:40px;margin:1px 0;gap:8px;font-size:12px;}',
+      '  input[type=checkbox]{width:18px;height:18px;}',
+      '  .slider{grid-template-columns:64px minmax(0,1fr) 34px;gap:8px;margin:0;min-height:42px;font-size:11px;}',
+      '  input[type=range]{--thumb:22px;height:34px;}',
+      '  .radarwrap{width:168px;height:168px;}',
+      '  .tab{width:46px;height:46px;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));font-size:16px;}',
+      '}',
+      ':host(.short-viewport) .body{padding-top:8px;padding-bottom:8px;}',
+      ':host(.short-viewport) .radarwrap{width:140px;height:140px;margin-bottom:6px;}',
+      ':host(.short-viewport) .stats{gap:4px;margin-bottom:6px;}',
+      ':host(.short-viewport) .hint{display:none;}',
+      ':host(.narrow-viewport) .ver{display:none;}',
+      ':host(.narrow-viewport) .title{letter-spacing:.05em;}',
       '</style>',
       '<div class="panel" id="panel">',
       '  <div class="hdr" id="hdr">',
@@ -103,6 +145,14 @@
       '    <div class="statusrow">',
       '      <span class="status" id="status" data-kind="idle">Waiting for a run</span>',
       '      <span class="pill" id="mode" data-mode="idle">idle</span>',
+      '    </div>',
+      '    <div class="runbar" id="runbar">',
+      '      <input class="nick" id="nickname" type="text" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nickname" aria-label="Nickname (optional)">',
+      '      <button type="button" class="btn primary start" id="startBtn">Start run</button>',
+      '    </div>',
+      '    <div class="actions">',
+      '      <button type="button" class="btn" id="takeBtn">Take over</button>',
+      '      <button type="button" class="btn ghost" id="releaseBtn" disabled>Release</button>',
       '    </div>',
       '    <div class="stats">',
       '      <div class="stat"><b id="len">\u2013</b><span>length</span></div>',
@@ -118,10 +168,6 @@
       '      <canvas class="radar" id="radar" width="220" height="220"></canvas>',
       '      <span class="radarlabel" id="radarlabel">2,400 unit radar</span>',
       '    </div>',
-      '    <div class="actions">',
-      '      <button type="button" class="btn primary" id="takeBtn">Take over</button>',
-      '      <button type="button" class="btn ghost" id="releaseBtn" disabled>Release</button>',
-      '    </div>',
       '    <label class="check"><input type="checkbox" id="autoArm"> Re-arm after death</label>',
       '    <label class="check"><input type="checkbox" id="hunt"> Hunt snakes</label>',
       '    <div class="slider"><span>Safety</span><input type="range" id="safety" min="4" max="40" step="1"><output id="safetyOut">18</output></div>',
@@ -131,13 +177,14 @@
       '    <div class="slider"><span>Radar</span><input type="range" id="radarRange" min="800" max="2400" step="100"><output id="radarRangeOut">2400</output></div>',
       '    <label class="check"><input type="checkbox" id="boostEscape"> Allow gated boost</label>',
       '    <div class="hint"><kbd>Alt</kbd>+<kbd>B</kbd> panel &middot; <kbd>Alt</kbd>+<kbd>T</kbd> takeover<br><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> release</div>',
-      '    <div class="note">Page input is locked to this panel. It never clicks Play.</div>',
+      '    <div class="note">Page input is locked. Start and steering stay in this panel.</div>',
       '  </div>',
       '</div>',
       '<button type="button" class="tab" id="tab" hidden title="Show trainer (Alt+B)">T</button>'
     ].join('\n');
 
     document.documentElement.appendChild(host);
+    hostRectsIncludeZoom = rectsIncludeHostZoom();
 
     els.panel = shadow.getElementById('panel');
     els.hdr = shadow.getElementById('hdr');
@@ -158,6 +205,9 @@
     els.minBtn = shadow.getElementById('minBtn');
     els.hideBtn = shadow.getElementById('hideBtn');
     els.tab = shadow.getElementById('tab');
+    els.runbar = shadow.getElementById('runbar');
+    els.nickname = shadow.getElementById('nickname');
+    els.startBtn = shadow.getElementById('startBtn');
     els.takeBtn = shadow.getElementById('takeBtn');
     els.releaseBtn = shadow.getElementById('releaseBtn');
     els.autoArm = shadow.getElementById('autoArm');
@@ -187,18 +237,67 @@
     els.radarRangeOut.textContent = Math.round(state.settings.radarRange);
     els.boostEscape.checked = !!state.settings.boostEscape;
     els.autoArm.checked = !!state.settings.autoArm;
+    els.nickname.value = state.settings.nickname || '';
 
     applySavedPosition();
+  }
+
+  function hostZoom() {
+    var z = parseFloat(host.style.zoom);
+    return isFinite(z) && z > 0 ? z : 1;
+  }
+
+  // Older Chromium returns pre-zoom local coordinates from
+  // getBoundingClientRect for a zoomed host while newer Chromium includes zoom.
+  // Probe the shadow tree so drag/clamp geometry uses one viewport space.
+  function rectsIncludeHostZoom() {
+    var z = hostZoom();
+    if (z <= 1.001 || !shadow) return true;
+    var probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;width:100px;height:1px;visibility:hidden;pointer-events:none;';
+    shadow.appendChild(probe);
+    var width = probe.getBoundingClientRect().width;
+    shadow.removeChild(probe);
+    return width >= 100 * z * 0.9;
+  }
+
+  function layoutRect(el) {
+    var r = el.getBoundingClientRect();
+    var k = hostRectsIncludeZoom ? 1 : hostZoom();
+    return { left: r.left * k, top: r.top * k, width: r.width * k, height: r.height * k };
+  }
+
+  function syncViewportScale() {
+    if (!host) return;
+    var vv = window.visualViewport;
+    var raw = (vv && isFinite(vv.scale) && vv.scale > 0) ? vv.scale : 1;
+    // Slither's mobile page pins initial-scale=0.7. Compensate on the host
+    // so panel sizes and touch targets keep physical CSS-pixel dimensions.
+    var scale = clamp(raw, 0.5, 1);
+    var zoomedOut = raw < 0.99;
+    var zoom = zoomedOut ? 1 / scale : 1;
+    // window.inner* is the visible page box on mobile. Some Android Chrome
+    // versions report a larger visualViewport.height that includes browser
+    // toolbar space; using it would let the panel extend below the page.
+    var w = zoomedOut ? window.innerWidth * scale : (vv && vv.width > 0 ? vv.width : window.innerWidth);
+    var h = zoomedOut ? window.innerHeight * scale : (vv && vv.height > 0 ? vv.height : window.innerHeight);
+    host.style.setProperty('--vvw', Math.round(w) + 'px');
+    host.style.setProperty('--vvh', Math.round(h) + 'px');
+    host.style.zoom = zoom > 1.001 ? String(zoom) : '';
+    if (shadow) hostRectsIncludeZoom = rectsIncludeHostZoom();
+    host.classList.toggle('short-viewport', h < 520);
+    host.classList.toggle('narrow-viewport', w < 360);
   }
 
   function applySavedPosition() {
     var s = state.settings;
     if (s.x === null || s.y === null) return;
-    var r = host.getBoundingClientRect();
-    var x = clamp(s.x, 4, Math.max(4, window.innerWidth - r.width - 4));
-    var y = clamp(s.y, 4, Math.max(4, window.innerHeight - r.height - 4));
-    host.style.left = x + 'px';
-    host.style.top = y + 'px';
+    var z = hostZoom();
+    var r = layoutRect(host);
+    var maxX = Math.max(4, window.innerWidth - r.width - 4);
+    var maxY = Math.max(4, window.innerHeight - r.height - 4);
+    host.style.left = (clamp(s.x * z, 4, maxX) / z) + 'px';
+    host.style.top = (clamp(s.y * z, 4, maxY) / z) + 'px';
     host.style.right = 'auto';
   }
 
@@ -221,10 +320,11 @@
     if (e.button !== undefined && e.button !== 0) return;
     var target = e.target;
     if (target && target.closest && target.closest('button')) return;
-    var r = host.getBoundingClientRect();
-    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
-    host.style.left = r.left + 'px';
-    host.style.top = r.top + 'px';
+    var r = layoutRect(host);
+    var z = hostZoom();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, pointerId: e.pointerId };
+    host.style.left = (r.left / z) + 'px';
+    host.style.top = (r.top / z) + 'px';
     host.style.right = 'auto';
     e.preventDefault();
     e.stopPropagation();
@@ -232,11 +332,14 @@
 
   function onDragMove(e) {
     if (!drag) return;
-    var r = host.getBoundingClientRect();
-    var x = clamp(e.clientX - drag.dx, 4, Math.max(4, window.innerWidth - r.width - 4));
-    var y = clamp(e.clientY - drag.dy, 4, Math.max(4, window.innerHeight - r.height - 4));
-    host.style.left = x + 'px';
-    host.style.top = y + 'px';
+    var r = layoutRect(host);
+    var z = hostZoom();
+    var maxX = Math.max(4, window.innerWidth - r.width - 4);
+    var maxY = Math.max(4, window.innerHeight - r.height - 4);
+    var x = clamp(e.clientX - drag.dx, 4, maxX);
+    var y = clamp(e.clientY - drag.dy, 4, maxY);
+    host.style.left = (x / z) + 'px';
+    host.style.top = (y / z) + 'px';
     e.preventDefault();
     e.stopPropagation();
   }
@@ -257,6 +360,11 @@
     els.minBtn.addEventListener('click', function () { setMinimized(!state.minimized); });
     els.hideBtn.addEventListener('click', function () { setHidden(true); });
     els.tab.addEventListener('click', function () { setHidden(false); });
+    els.startBtn.addEventListener('click', function () { requestStartRun(); });
+    els.nickname.addEventListener('input', function () {
+      state.settings.nickname = String(els.nickname.value || '').slice(0, START_NICK_MAX);
+      saveSettings();
+    });
     els.takeBtn.addEventListener('click', function () {
       if (state.takeover || state.armed) return;
       if (liveSelf()) beginTakeover('panel');
@@ -309,17 +417,27 @@
     els.radarRange.addEventListener('change', saveSettings);
     els.hdr.addEventListener('pointerdown', onDragStart);
 
-    window.addEventListener('resize', function () {
+    function clampMovedPanel() {
       if (!host.style.left) return;
-      var r = host.getBoundingClientRect();
-      host.style.left = clamp(parseFloat(host.style.left) || 4, 4, Math.max(4, window.innerWidth - r.width - 4)) + 'px';
-      host.style.top = clamp(parseFloat(host.style.top) || 4, 4, Math.max(4, window.innerHeight - r.height - 4)) + 'px';
-    });
+      var z = hostZoom();
+      var r = layoutRect(host);
+      var maxX = Math.max(4, window.innerWidth - r.width - 4);
+      var maxY = Math.max(4, window.innerHeight - r.height - 4);
+      host.style.left = (clamp((parseFloat(host.style.left) || 0) * z, 4, maxX) / z) + 'px';
+      host.style.top = (clamp((parseFloat(host.style.top) || 0) * z, 4, maxY) / z) + 'px';
+    }
+    function onViewportChange() {
+      syncViewportScale();
+      clampMovedPanel();
+    }
+    window.addEventListener('resize', onViewportChange);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewportChange);
   }
 
   function updateUi(now) {
     if (!els.status || now - state.lastUiAt < 100) return;
     state.lastUiAt = now;
+    settleStartPending(now);
 
     var me = liveSelf();
     var text = 'Waiting for a run';
@@ -381,6 +499,17 @@
     }
     els.mapline.textContent = mline;
 
+    els.runbar.hidden = !!me;
+    if (!me) {
+      var startReady = gameStartReady(gameStartButton());
+      var pending = !!state.startPending;
+      els.startBtn.disabled = pending || !startReady;
+      els.startBtn.textContent = pending ? 'Starting\u2026' :
+        (state.sessionId !== null ? 'Play again' : 'Start run');
+      els.startBtn.title = (startReady || pending) ? '' : 'Game start control is not ready';
+    }
+
+    els.takeBtn.classList.toggle('primary', !!me && !state.takeover && !state.armed);
     if (state.takeover) {
       els.takeBtn.disabled = true;
       els.takeBtn.textContent = 'Takeover active';

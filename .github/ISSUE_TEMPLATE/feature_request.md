@@ -24,9 +24,10 @@ context if the idea came from a live death.
 ## Proposed behavior
 
 Describe the change. Keep the safety invariants explicit: what must the trainer
-never do while executing this feature? The trainer bundle must remain
-takeover-only and never launch, navigate, click **Play**, reconnect or write
-another player's state. The launcher may open the page and guards, but must
+never do while executing this feature? The trainer bundle must never launch,
+navigate, reconnect, write another player's state, or start/restart a run
+automatically; its only game-start path is the explicit panel **Start run** /
+**Play again** button. The launcher may open the page and guards, but must
 never click **Play**, start a run or reconnect.
 
 ## Evidence (if available)

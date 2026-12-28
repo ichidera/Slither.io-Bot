@@ -25,7 +25,8 @@ there is no second runtime with different behaviour.
 | `strategy/25-feed.js` | food-cluster density pass and value weighting |
 | `strategy/30-planner.js` | rollout evaluation, collision/wall scoring, food lanes, hunt maneuvers, boost gates |
 | `interface/40-control.js` | input writes, release, snapshots, control/sample ticks |
-| `interface/50-panel.js` | shadow-DOM panel, controls, radar, status and map readout |
+| `interface/50-panel.js` | shadow-DOM panel, responsive/touch layout, nickname, start/action controls, radar, status and map readout |
+| `interface/55-start.js` | explicit panel-to-game start bridge, nickname sync, pending/duplicate-click guard |
 | `interface/60-input.js` | permanent page-input lock, takeover/release, auto-arm, hotkeys |
 | `runtime/70-main.js` | animation loop, session lifecycle, public API, boot (top frame only) |
 
@@ -34,10 +35,17 @@ module because the bundle is a single script and function declarations are
 hoisted; the ordering above is for readability and state initialisation, not a
 runtime module system.
 
+The start boundary is intentionally narrow: `interface/55-start.js` is the only
+module that calls the game's start callback, it does so only from a user press
+on the panel's **Start run** / **Play again** button, and it invokes
+`window.play_btn.elem.onclick` directly rather than dispatching a synthetic
+click through the input shield.
+
 ## Launcher modules
 
 The production launcher is a separate Python layer. It opens the page but never
-starts a run, and it is the only production code allowed to launch a browser:
+starts a run automatically, and it is the only production code allowed to launch
+a browser:
 
 | Source | Responsibility |
 | --- | --- |
@@ -132,6 +140,6 @@ python scripts/run_tests.py
 The runner rebuilds `dist/trainer.js` before executing the suites.
 
 It covers closed-loop hunt/escape/tail/map scenarios, 35 takeover and
-input-locking checks, 42 corpse/radar/UI checks, 14 launcher/guard checks, and
-a synthetic 5-enemy FPS budget. Live runs remain server-dependent and are not
-asserted by the offline suite.
+input-locking checks, 42 corpse/radar/UI checks, 14 launcher/guard checks, 73
+panel start/responsive/mobile checks, and a synthetic 5-enemy FPS budget. Live
+runs remain server-dependent and are not asserted by the offline suite.

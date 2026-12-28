@@ -5,11 +5,53 @@ desktop launcher in `src/launcher/`, its offline Playwright tests in
 `tests/trainer/`, the v0.2.1 body-visibility fix, the v0.3.0 hunting/safety
 changes, and the v0.4.0 peer/map/feed changes.
 
-The trainer bundle still does **not** launch a browser, navigate, click
-**Play**, reconnect, or create a run. The production launcher (`slither_bot.py`)
-opens the installed browser, blocks overlay/social widgets, injects the trainer
-and locks page input to the panel; it also never clicks **Play** or starts a
-run. The Playwright suites are offline and never contact slither.io.
+The trainer bundle still does **not** launch a browser, navigate, reconnect, or
+start a run automatically. Its only game-start path is the explicit user press
+on the panel's **Start run** / **Play again** button, which invokes the game's
+own start callback; it never starts on launch, death or a timer. The production
+launcher (`slither_bot.py`) opens the installed browser, blocks overlay/social
+widgets, injects the trainer and locks page input to the panel; it also never
+clicks **Play** or starts a run. The Playwright suites are offline and never
+contact slither.io.
+
+---
+
+## Panel start, touch and mobile checks (Unreleased)
+
+`tests/trainer/fixtures/start.html` and `tests/trainer/suites/test_panel.py`
+cover the panel-owned start boundary and responsive/touch layout:
+
+- no click, nickname typing or run creation before an explicit **Start run**
+  press; the launcher also never clicks Play;
+- panel **Start run** invokes the page start callback exactly once, syncs an
+  optional persisted nickname only on that press, and stays hidden from page
+  pointer/keyboard/click listeners;
+- pending state disables duplicate clicks; a live run clears pending, hides
+  **Start run**, shows **Take over**, and does not auto-take over;
+- ending a session never restarts automatically; **Play again** starts another
+  run only on an explicit click;
+- **Take over** armed on the start screen takes over only after that explicit
+  panel start;
+- missing `window.play_btn.elem.onclick` leaves the button disabled;
+- portrait `390x844`, landscape `844x390` and small `320x568` layouts fit the
+  viewport, have no horizontal overflow, keep 44 px action buttons and 40 px
+  header icons, scroll the body, compact the landscape radar and keep touch
+  input isolated from page listeners;
+- slither.io's mobile `initial-scale=0.7` page scale is compensated on the panel
+  host so physical touch sizes and safe margins remain intact in portrait and
+  landscape, including touch-tap start, header drag with no coordinate jump and
+  the hidden 46 px restore tab staying inside the top-right margin.
+
+The same scaled fixture was also checked on the connected Android device
+(`2201122G`, Android 13, Chrome 104, `1080x2400` at `420` dpi) through Chrome
+DevTools: the browser viewport was `412x760` CSS pixels at page scale `0.700`,
+and the panel rendered `360` px wide by `744` px tall at physical CSS-pixel
+sizes — 8 px margins, 44 px Start/Take over/Release buttons, 40 px header icons,
+168 px radar, no horizontal overflow, a 46 px hidden restore tab, and a Start
+button activation that called the game callback once and entered the pending
+state with zero leaked page events. The device screen was dozing during
+automation, so touch-event dispatch was covered in mobile emulation while the
+device run verified real-device layout, button activation and drag geometry.
 
 ---
 
@@ -220,6 +262,7 @@ Individual suites:
 | `python tests/trainer/suites/test_takeover.py` | 35 takeover/release, transient reconnect, death handling, handler restoration, permanent input-lock and panel-drag checks. |
 | `python tests/trainer/suites/test_hunt_radar.py` | 42 hunt/cut/kill, feast, radar range/drawing, map/Explore, arena-jitter and panel-control checks. |
 | `python tests/trainer/suites/test_launcher.py` | 14 launcher guard checks: URL classification, no auto-Play, reject-only cookie cleanup, dynamic social removal, tab input locking and panel usability. |
+| `python tests/trainer/suites/test_panel.py` | 73 panel start/Play again, nickname, pending, armed-takeover, no-auto-restart and responsive/mobile touch/layout checks, including slither.io's scaled `0.7` viewport. |
 | `python tests/trainer/suites/bench.py` | Planner FPS with five enemies and 120 points each. |
 | `python tests/trainer/suites/bench.py --enemies 24 --segments 140` | Crowded-scene FPS stress test. |
 
@@ -252,6 +295,7 @@ test_modes.py       31/31 modes passed (Chrome and Edge)
 test_takeover.py    35/35 checks passed (Chrome and Edge)
 test_hunt_radar.py  42/42 checks passed (Chrome and Edge)
 test_launcher.py    14/14 checks passed (Chrome and Edge)
+test_panel.py       73/73 checks passed (Chrome and Edge)
 bench.py            60 fps, 5 enemies x 120 points (Chrome and Edge)
 bench.py --enemies 24 --segments 140
                     60 fps, 24 enemies x 140 points (Chrome and Edge)
@@ -262,10 +306,10 @@ survival, zero collisions and positive wall clearance, but not a kill. A perfect
 equal-speed kiter can always turn away in open space; the safety regression is
 that the trainer does not cut into its body. `tail_boost` and `tail_chase` cover
 the opposite geometry, a smaller chaser behind the player, and do assert a kill
-by the trailing body. `hunt_early` gets a minimum `20 s` window because the
-first cut can overshoot the short target; a `16 s` window occasionally ended
-with the trainer still circling a live target, which was a timing flake rather
-than a collision or target-selection failure.
+by the trailing body. `hunt_early` gets a minimum `30 s` window because the
+first cut can overshoot the short target; `16 s` and `20 s` windows occasionally
+ended with the trainer still circling a live target, which was a timing flake
+rather than a collision or target-selection failure.
 
 Representative body minima from the Edge run:
 
@@ -283,10 +327,11 @@ threshold.
 ### v0.4.0 live validation
 
 The v0.4.0 harness attached to a manually started run and clicked **Take over**
-after the snake was live. The production trainer never started a run, navigated,
-clicked **Play Again**, or reconnected; only the external harness started the
-browser and the initial game run. The current production launcher can open the
-game tab itself but still never clicks **Play** or starts a run.
+after the snake was live. At that version the trainer did not start a run,
+navigate, click **Play Again**, or reconnect; only the external harness started
+the browser and the initial game run. The current production launcher can open
+the game tab itself and still never clicks **Play** or starts a run; the panel
+now offers explicit **Start run** / **Play again** actions only on a user press.
 
 The best run observed on the current build:
 
@@ -374,14 +419,17 @@ deterministic check for the ramming fix.
 The user should still do a short live test before publishing, because the
 offline pages cannot reproduce the live server:
 
-For live takeover checks, start the run before manual injection because the
-permanent input lock is active as soon as the trainer loads:
+The permanent input lock is active as soon as the trainer loads, including on the
+start screen. You can inject the trainer first and use the panel's explicit
+**Start run** button, or start a run manually before injecting:
 
-1. Start slither.io manually and spawn a snake.
-2. Build with `python scripts/build.py`, then paste `dist/trainer.js` into the
-   DevTools console.
-3. Confirm the panel header shows the expected version and direct page input
-   is locked outside the panel.
+1. Open slither.io. Build with `python scripts/build.py`, then paste
+   `dist/trainer.js` into the DevTools console (or run the launcher).
+2. Confirm the panel header shows the expected version, direct page input is
+   locked outside the panel, and no run started by itself.
+3. On the start screen optionally type a nickname and click **Start run**;
+   confirm the button changes to `Starting…`, disables while pending, and the
+   game starts only after that press.
 4. Click **Take over** and check steering, radar and FPS.
 5. Approach a long snake's body, preferably with its head off-screen; confirm
    the trainer turns away instead of crossing it.
@@ -391,17 +439,21 @@ permanent input lock is active as soon as the trainer loads:
    and the chaser hits the trailing body instead of the trainer cutting away.
 8. Click **Release** and `Alt+Shift+X`; confirm steering stops and panel input
    still works while the tab remains locked.
-9. Let the snake die once and confirm the trainer stops without clicking
-   **Play Again** or creating a new run.
+9. Let the snake die once and confirm the trainer stops, leaves **Play again**
+   untouched, and does not create a new run until you explicitly press it.
 
-Launcher smoke check (no run should start):
+Launcher smoke check (no auto-Play):
 
 1. Run `python slither_bot.py`.
 2. Confirm the installed browser opens the start screen with the panel visible,
    no cookie/consent prompt or Like/Follow/social box, and no game run started.
 3. Confirm clicking the game tab/Play or typing does nothing, while a panel
    button (for example minimize) responds.
-4. Close the browser window and confirm the launcher exits cleanly.
+4. Click the panel's **Start run** and confirm the run starts only from that
+   click; after death confirm **Play again** waits for another explicit click.
+5. On a narrow/landscape viewport confirm the panel fits, its buttons are
+   touch-sized, the body scrolls, and the radar stays visible.
+6. Close the browser window and confirm the launcher exits cleanly.
 
 ---
 

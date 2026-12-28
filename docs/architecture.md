@@ -17,19 +17,23 @@ python slither_bot.py
   -> lock direct tab input to the trainer panel
   -> close browser window to exit
 
-panel / takeover:
+panel start / takeover:
+  -> "Start run" / "Play again": explicit user press invokes the game's own
+     window.play_btn.elem.onclick directly (no synthetic click, no auto-start)
   -> "Take over" attaches to a live snake
        reads:  window.slither, window.slithers, window.foods,
                window.grd, window.flux_grd, window.real_flux_grd
        writes: window.xm, window.ym       (steering offsets)
                window.slither.wmd, window.wmd (boost)
   -> "Release" or death stops control; direct page input stays locked
+  -> death leaves Play again untouched until the user presses it
 ```
 
-The trainer bundle never launches a browser, navigates, clicks **Play**,
-reconnects or creates a run. The launcher opens the page but also never clicks
-**Play** or starts a run. The Playwright suites are offline and use local
-fixtures only; they never contact slither.io.
+The trainer bundle never launches a browser, navigates, reconnects, or starts a
+run on its own. The launcher opens the page but also never clicks **Play** or
+starts a run; the only start path is the explicit user press on the panel's
+**Start run** / **Play again** button. The Playwright suites are offline and use
+local fixtures only; they never contact slither.io.
 
 The client derives its target heading from the viewport-centre offsets:
 
@@ -68,7 +72,8 @@ The production launcher lives under `src/launcher/` behind the thin root
 | `strategy/25-feed.js` | grid-based food-cluster density pass |
 | `strategy/30-planner.js` | rollout scoring, hunt maneuvers, food lanes, boost gates |
 | `interface/40-control.js` | steering writes, release, snapshots, control tick |
-| `interface/50-panel.js` | shadow-DOM controls, radar, status, map readout |
+| `interface/50-panel.js` | shadow-DOM controls, responsive/touch layout, nickname, radar, status, map readout |
+| `interface/55-start.js` | explicit panel start bridge, nickname sync, pending/duplicate-click guard |
 | `interface/60-input.js` | permanent page-input lock, takeover/release, auto-arm, hotkeys |
 | `runtime/70-main.js` | animation loop, session lifecycle, public API, boot |
 
@@ -229,9 +234,18 @@ the server.
   handlers.
 - Release restores the original game handlers and clears boost/legacy flags,
   but the permanent shield and CSS lock keep direct tab input blocked.
-- Death stops control, cancels boost, optionally stays armed, and never clicks
-  **Play Again**. A live run is taken over only when auto-arm is enabled and the
-  run already exists; the trainer never creates it.
+- The start screen and death screen keep direct page input locked. **Start
+  run** / **Play again** is an explicit panel button: it syncs an optional
+  nickname, calls `window.play_btn.elem.onclick` directly, and disables itself
+  while pending to prevent duplicate starts. Nothing starts on launch, death or
+  a timer.
+- Death stops control, cancels boost, and optionally stays armed. **Play again**
+  remains untouched until the user presses it. A live run is taken over only
+  when auto-arm is enabled and the run already exists.
+- On mobile and narrow/short viewports the panel uses safe-area margins, a
+  scrollable body, 44 px buttons, 40 px header icons, compact landscape radar,
+  and host-level zoom compensation for slither.io's `initial-scale=0.7` page
+  scale so touch targets stay physical-sized without altering game layout.
 
 ## Client-state surface
 
@@ -257,8 +271,12 @@ writes game fields or sends packets. See [`client-probe.md`](client-probe.md).
 - Map line: coverage, cell count and frontier distance.
 - Local radar: enemy heads, enemy body points, target, food/corpse food, self
   body and planned path.
-- Controls: hunt toggle, safety, food pull, explore, aggression, radar range,
-  boost permission, auto-arm, takeover/release, minimize/hide.
+- Controls: optional nickname, **Start run / Play again**, takeover/release,
+  auto-arm, hunt toggle, safety, food pull, explore, aggression, radar range,
+  boost permission, minimize/hide.
+- Responsive layout: safe-area margins, scrollable body, 44 px touch buttons,
+  40 px header icons, compact short-screen radar, and mobile page-scale
+  compensation on the host.
 - Hotkeys: `Alt+B` panel, `Alt+T` takeover, `Alt+Shift+X` release.
 
 ## Tests
@@ -270,9 +288,10 @@ python scripts/run_tests.py
 ```
 
 They cover 31 closed-loop modes, 35 takeover/input-lock checks, 42
-hunt/radar/UI checks, 14 launcher/guard/input-lock checks, and a 5-enemy FPS
-benchmark. The launcher itself opens the live site as the product; the tests
-exercise the same guard function against a local fixture. See
+hunt/radar/UI checks, 14 launcher/guard/input-lock checks, 73 panel start/
+responsive/mobile checks, and a 5-enemy FPS benchmark. The launcher itself opens
+the live site as the product; the tests exercise the same guard function against
+a local fixture. See
 [`trainer/testing.md`](trainer/testing.md) and
 [`trainer/modules.md`](trainer/modules.md).
 

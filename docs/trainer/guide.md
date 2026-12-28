@@ -1,16 +1,18 @@
 # Slither.io Trainer Panel
 
-A browser-injectable control panel for a **live** slither.io run, with a small
-desktop launcher. The panel attaches to a game page and takes over a snake that
-is already on screen.
+A browser-injectable control panel for starting and driving slither.io runs,
+with a small desktop launcher. The panel attaches to a game page and takes over
+a live snake; it can also start a run only when you explicitly press its
+**Start run** / **Play again** button.
 
-The panel bundle itself does **not** launch a browser, navigate, click **Play**,
-reconnect, or start a new snake. The production launcher (`slither_bot.py`)
-opens the page in the installed browser, blocks overlay/social requests,
-rejects cookie prompts, injects the panel and locks the tab to the panel. It
-also never clicks **Play** or creates a run. If there is no live run, the panel
-waits. If the snake dies, it stops steering and never restarts the game for
-you.
+The panel bundle itself does **not** launch a browser, navigate, or reconnect.
+It never starts automatically on launch, after death, or on a timer. The
+production launcher (`slither_bot.py`) opens the page in the installed browser,
+blocks overlay/social requests, rejects cookie prompts, injects the panel and
+locks the tab to the panel; the launcher itself never clicks **Play** or creates
+a run. On the start screen the panel waits with **Start run** available. If the
+snake dies, it stops steering and leaves the death screen up until you explicitly
+press **Play again**.
 
 ```text
 python slither_bot.py
@@ -19,11 +21,11 @@ python slither_bot.py
   -> injects trainer.js before page scripts
   -> panel is the only interaction surface
 
-manual injection:
-you open slither.io  ->  you press Play  ->  you inject trainer.js
-                                             |
-                                             +-> "Take over" drives that snake
-                                             +-> "Release" stops steering; tab stays locked
+panel start / takeover:
+start screen        ->  you press "Start run" -> game's own Play callback runs
+live snake          ->  "Take over" drives that snake
+release / death     ->  steering stops; tab stays locked; death leaves Play again untouched
+death screen        ->  you press "Play again" only if you want another run
 ```
 
 The distributed trainer is a self-contained generated bundle. The source is
@@ -53,9 +55,23 @@ as a headless gameplay driver.
   game handlers but does not unlock direct tab input.
 - **Top-frame boot guard:** the trainer ignores iframes and ad/social frames;
   the launcher guard still cleans overlays in all frames.
+- **Panel-owned start:** the panel shows an explicit **Start run** / **Play
+  again** button on the start and death screens. It invokes the game's
+  `window.play_btn.elem.onclick` directly from the user press, copies an
+  optional persisted nickname only when non-empty, and blocks duplicate clicks
+  while pending. It never starts automatically.
+- **Responsive touch panel:** safe-area margins, dynamic viewport height,
+  scrollable body, 44 px buttons, 40 px header icons, compact landscape radar,
+  and host-level compensation when slither.io sets mobile
+  `initial-scale=0.7`.
 - **Offline launcher coverage:** `tests/trainer/suites/test_launcher.py` checks
   URL blocking, no auto-Play, reject-only cookie handling, dynamic social
   removal, input locking and panel interaction against a local fixture.
+- **Offline panel coverage:** `tests/trainer/suites/test_panel.py` checks the
+  explicit start/Play again flow, nickname sync, pending/duplicate protection,
+  armed takeover, no automatic restart, touch layouts at portrait/landscape/
+  small sizes and at page scale `0.7`, touch taps, scrollable controls and
+  header drag with no page event leakage.
 
 ### What is new in v0.4.0
 
@@ -136,10 +152,9 @@ Like/Follow/social widgets, injects `dist/trainer.js` before page scripts and
 locks direct tab input to the panel. It never clicks **Play** or creates a run.
 Close the browser window to exit.
 
-Because page input is locked to the panel, the launcher foundation opens the
-start screen without a panel-owned run-start control yet. Panel start controls
-are the next panel workstream; for now, use manual injection after starting a
-run when you need a live takeover test.
+Because page input is locked to the panel, use the panel's explicit **Start
+run** button on the start screen. Optionally type a nickname first; it is copied
+to the game only when you press **Start run**. Once live, press **Take over**.
 
 ---
 
@@ -147,14 +162,15 @@ run when you need a live takeover test.
 
 1. Build the generated bundle: `python scripts/build.py` (creates the
    gitignored `dist/trainer.js`).
-2. Open <https://slither.io> in your browser and start a run manually **before**
-   injecting the trainer.
+2. Open <https://slither.io> in your browser. You can inject on the start screen
+   or during a live run.
 3. Press `F12` (or `Ctrl+Shift+I`) to open DevTools, then open the **Console**.
 4. Open `dist/trainer.js`, copy the whole file, paste it into the console, and
    press `Enter`.
-5. The **SLITHER TRAINER** panel appears in the top-right corner and locks page
-   input to the panel.
-6. Click **Take over**. The bot now drives the snake you already spawned.
+5. The **SLITHER TRAINER** panel appears in the top-right corner (or top-right
+   within safe margins on mobile) and locks page input to the panel.
+6. On the start screen click **Start run**. After a live snake appears click
+   **Take over**; the bot then drives that snake.
 7. Click **Release** (or press `Alt+Shift+X`) to stop steering. Page input
    remains locked to the panel.
 
@@ -178,8 +194,8 @@ paste it again if needed.
 `@require` URL. If you use a fork or a different branch, change that URL to
 your copy. The userscript also shows a small warning if the `@require` file
 could not be loaded. Because the trainer locks direct tab input as soon as it
-loads, an auto-injecting userscript also locks the start screen until a panel
-start control exists; use DevTools after starting a run for now.
+loads, an auto-injecting userscript also locks the start screen; use the panel's
+explicit **Start run** button to start a run.
 
 ---
 
@@ -208,9 +224,11 @@ page scripts receive them.
 
 | Control | What it does |
 | --- | --- |
+| **Nickname** | Optional name (up to 24 characters) persisted in trainer settings and copied to the game's `#nick` field only on an explicit **Start run** when non-empty. |
+| **Start run / Play again** | Explicitly invokes the game's own start callback. Hidden while a snake is live; disabled while pending or if the page start control is unavailable. Never triggers on launch, death or a timer. |
 | **Take over** | Starts steering the live snake. If no snake is live, it arms and waits for a live run. |
 | **Release** | Stops steering and restores the game's own mouse/touch handlers. Page input stays locked to the panel. |
-| **Re-arm after death** | When checked, a death stops control but leaves the trainer armed. When a live snake appears, it takes over automatically. The trainer never creates that run. |
+| **Re-arm after death** | When checked, a death stops control but leaves the trainer armed. When a live snake appears, it takes over automatically. The trainer never creates that run; it still requires an explicit **Start run / Play again** click. |
 | **Hunt snakes** | Enables target selection. Peer-sized prey is eligible when it is slower or crossing; a longer snake is still rejected. |
 | **Safety** | Extra clearance in world units added to every obstacle. Higher is more cautious. |
 | **Food pull** | How strongly the planner is attracted to pellets. `0` disables farming; `2` is aggressive. Food pull is reduced to `8%` while a hunt target is locked. |
@@ -233,6 +251,19 @@ page scripts receive them.
 
 The hotkeys work while the panel is hidden and are intercepted before page
 script input; all other keyboard input outside panel controls is blocked.
+
+### Mobile and narrow screens
+
+On phones and narrow or short windows the panel uses safe-area margins, a
+scrollable body, 44 px action buttons, 40 px header icons, 42 px slider rows and
+larger checkboxes. Landscape screens with limited height compact the radar to
+140 px and hide the keyboard hint so the start/action controls stay near the
+top. Slither.io's mobile page uses `initial-scale=0.7`; the panel host
+compensates for that zoom with a CSS zoom factor so its physical touch sizes and
+readable text stay intact without changing the game's layout. Touch input on
+the panel stays isolated from page listeners and touch outside the panel remains
+blocked. Layout and touch sizing are covered in emulation at `390x844`,
+`844x390`, `320x568` and page scale `0.7`, and on a connected Android device.
 
 ---
 
@@ -266,11 +297,17 @@ window.slither.wmd     // boost (the current client stores it on the snake)
    panel, so the next real pointer move cannot steer the game tab; takeover
    and hotkeys remain panel-controlled.
 
-The panel never calls `play_btn`, `resetGame`, `connect`, or any socket method.
-The production launcher only opens the page and injects the guards/bundle; it
-never clicks **Play**, starts a run, or reconnects. Death detection only reads
-`window.playing`, `window.slither.id` and the game state. A death ends control;
-it does not click **Play Again**.
+The only game-start path is the explicit user press on **Start run** / **Play
+again** in `interface/55-start.js`. It checks `window.play_btn`, syncs the
+optional panel nickname, and invokes `window.play_btn.elem.onclick` directly so
+the permanent input shield is not bypassed with a synthetic page click. While a
+start is pending the button is disabled to prevent duplicate clicks; it clears
+when a live snake appears or after the settle timeout. The trainer never calls
+`resetGame`, `connect`, or any socket method. The production launcher only opens
+the page and injects the guards/bundle; it never clicks **Play**, starts a run,
+or reconnects. Death detection only reads `window.playing`, `window.slither.id`
+and the game state. A death ends control and leaves the death screen up; it
+does not restart.
 
 ### Launcher guards
 
@@ -286,11 +323,13 @@ but boots only in the top-level window.
 
 | Situation | Panel behaviour |
 | --- | --- |
-| Start screen, no snake | `Waiting for a run`; direct tab input is locked and Play is never clicked |
-| Live snake, trainer idle | Shows stats; radar updates; no steering |
+| Start screen, no snake | `Waiting for a run`; direct tab input is locked; explicit **Start run** is available and nothing starts automatically |
+| Start run clicked | Invokes the game's start callback once, disables the button while pending, and lets the game's loader connect |
+| Live snake, trainer idle | Shows stats; radar updates; Start run is hidden; no steering |
 | Take over clicked while live | Control starts immediately |
 | Take over clicked while not live | Arms; control starts when a live snake appears |
-| Snake dies while controlling | Control stops. With **Re-arm after death** on, it waits armed for a live run. It never creates that run. |
+| Snake dies while controlling | Control stops and the death screen stays up. With **Re-arm after death** on, it waits armed for an explicitly started next run. It never restarts on its own. |
+| Play again clicked | Explicitly invokes the game's start callback for a new run; duplicate clicks while pending are ignored |
 | Release clicked / hotkey | Control stops, saved handlers restore, trainer disarms; page input stays locked to the panel |
 
 ---
@@ -494,6 +533,8 @@ second runtime with different behaviour.
 | `src/launcher/browser.py` | Installed Chrome/Edge channel detection shared by launcher and tests. |
 | `src/launcher/guard.py` | Request blocking and pre-document overlay/trainer injection. |
 | `src/launcher/overlays.js` | Reject-only cookie cleanup, dialog hiding and social widget removal in all frames. |
+| `src/trainer/interface/50-panel.js` | Shadow-DOM panel, responsive/touch layout, nickname, start/action controls, radar and map readout. |
+| `src/trainer/interface/55-start.js` | Explicit panel-to-game start bridge, nickname sync and pending/duplicate-click guard. |
 | `dist/trainer.js` | Self-contained generated bundle (gitignored). Build it with `scripts/build.py`, then paste it into the DevTools console or serve it as a script. |
 | `src/trainer/` | Maintainable source modules grouped by concern; rebuild the bundle after edits. |
 | `scripts/build.py` | Concatenates the modules into `dist/trainer.js`; `--check` detects a stale bundle. |
@@ -523,9 +564,11 @@ be wrong.
 
 **The status says "Waiting for a run".**
 The launcher opens the start screen without starting a run, and direct tab
-input is locked to the panel. The panel requires `window.playing` and a
-positive `window.slither.id`; it will not press Play for you. Start a run
-before manual injection until panel-owned start controls exist.
+input is locked to the panel. Press the panel's **Start run** button (or press
+**Play again** after a run ends). The panel requires `window.playing` and a
+positive `window.slither.id` to show live controls; it never starts a run
+automatically. If the button is disabled, the page has not exposed its
+`window.play_btn.elem.onclick` start callback.
 
 **The game tab does not respond to clicks or keys.**
 Expected: the panel is the only interaction surface. Page pointer, touch,
@@ -549,17 +592,22 @@ need a new selector in `src/launcher/overlays.js` or host in
 `src/launcher/guard.py`; the guard never clicks Accept.
 
 **The userscript locks the start screen before I can press Play.**
-Expected with the permanent input lock. Use DevTools after starting the run,
-or wait for the panel-owned start control in the panel workstream.
+Expected with the permanent input lock. Use the panel's explicit **Start run**
+button instead of the game page's Play control.
 
 **The panel disappeared after a reload.**
 Injected scripts do not survive navigation. Use the userscript if you want it
 to load automatically, or paste `dist/trainer.js` again.
 
 **Can I use it on a phone or tablet?**
-The panel uses touch input shields and should render, but it is designed for a
-desktop browser with DevTools. The userscript route is the practical option on
-mobile, subject to the same permanent input lock.
+Yes. The panel is responsive and touch-friendly: it fits the viewport with
+safe-area margins, scrolls inside its body, uses 44 px buttons and 40 px header
+icons, compacts the radar on short landscape screens, and compensates for
+slither.io's mobile `initial-scale=0.7` viewport so touch targets stay
+physical-sized. Touch input outside the panel stays blocked and touches on the
+panel do not leak to page listeners. The userscript route is the practical
+option on mobile, subject to the same permanent input lock; use the panel's
+**Start run** button to begin.
 
 ---
 

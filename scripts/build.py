@@ -29,6 +29,7 @@ MODULES = [
     "strategy/30-planner.js",
     "interface/40-control.js",
     "interface/50-panel.js",
+    "interface/55-start.js",
     "interface/60-input.js",
     "runtime/70-main.js",
 ]

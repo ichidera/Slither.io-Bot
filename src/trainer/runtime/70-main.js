@@ -15,6 +15,7 @@
       var id = num(me.id, 0);
       if (state.sessionId !== id) {
         state.sessionId = id;
+        state.startPending = false;
         state.heading = num(me.ang, 0);
         state.boost = false;
         state.boostUntil = 0;
@@ -33,8 +34,8 @@
       // A transient disconnect can clear window.playing and window.slither
       // for a few frames while the client reconnects to the same run. Do not
       // release on the first missing frame: that leaves a healthy snake
-      // unsteered. A sustained loss is still treated as the session ending,
-      // and it never clicks Play.
+      // unsteered. A sustained loss is still treated as the session ending;
+      // the trainer never clicks Play on its own.
       if (!state.missingSince) state.missingSince = now;
       var sessionGone = now - state.missingSince >= TUNE.SESSION_GRACE_MS;
       if (state.takeover && sessionGone) {
@@ -102,7 +103,7 @@
     };
 
     console.info('[trainer] panel ready v' + VERSION +
-      ' \u2014 page input is locked to the panel.');
+      ' \u2014 page input is locked; Start run/Play again is explicit.');
   }
 
   boot();

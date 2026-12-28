@@ -26,9 +26,11 @@ window.addEventListener('mousemove', function () {
 
 <button id="pagePlay" type="button" style="position:fixed;left:200px;top:60px;" onclick="window.__playClicks = (window.__playClicks || 0) + 1;">Play</button>
 <input id="pageInput" type="text" style="position:fixed;left:20px;top:100px;width:180px;">
+<input id="nick" type="text" style="position:fixed;left:20px;top:130px;width:180px;">
 <canvas id="game" width="400" height="200" style="display:block;margin-top:140px;background:#000;"></canvas>
 
 <script>
+window.play_btn = { disabled: false, elem: document.getElementById('pagePlay') };
 setTimeout(function () {
   var like = document.createElement('div');
   like.id = 'dynamic-like';

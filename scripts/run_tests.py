@@ -44,6 +44,7 @@ def main() -> int:
         [sys.executable, str(SUITES / "test_takeover.py"), *browser_args],
         [sys.executable, str(SUITES / "test_hunt_radar.py"), *browser_args],
         [sys.executable, str(SUITES / "test_launcher.py"), *browser_args],
+        [sys.executable, str(SUITES / "test_panel.py"), *browser_args],
         [sys.executable, str(SUITES / "bench.py"), *browser_args],
     ]
 

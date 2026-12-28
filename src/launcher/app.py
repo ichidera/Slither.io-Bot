@@ -3,7 +3,8 @@
 The launcher opens a fresh, non-persistent browser context, blocks social/like
 and consent/tracking requests, clears overlay widgets, and injects the trainer
 bundle before page scripts run. It never clicks Play, types a nickname, or
-creates a run.
+creates a run; starting a run is left to the trainer panel's explicit Start
+run / Play again button.
 """
 
 from __future__ import annotations
@@ -52,7 +53,7 @@ def run(url: str = DEFAULT_URL, headless: bool = False) -> None:
             page = context.new_page()
             page.goto(url, wait_until="domcontentloaded", timeout=NAV_TIMEOUT_MS)
             print("SLITHER TRAINER launcher ready. No game started.")
-            print("The page is locked; interact only with the trainer panel.")
+            print("The page is locked; use the panel's Start run button to play.")
             print("Close the browser window to exit.")
             try:
                 page.wait_for_event("close", timeout=0)

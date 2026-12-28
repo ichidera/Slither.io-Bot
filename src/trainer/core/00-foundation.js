@@ -5,15 +5,18 @@
  * surface: direct page input stays locked to it for the whole session,
  * even before a run exists.
  *
- * The trainer bundle itself never launches a browser, navigates, clicks
- * Play, reconnects, or creates a run. The production launcher
- * (slither_bot.py) opens the tab and injects this bundle without starting
- * a run. If there is no live snake, the panel waits or arms.
+ * The trainer bundle itself never launches a browser, navigates or
+ * reconnects. It starts a run only when the user clicks the panel's explicit
+ * Start run/Play again control, which invokes the page's own Play callback;
+ * it never starts automatically, after death, or on a timer. The production
+ * launcher (slither_bot.py) opens the tab and injects this bundle without
+ * starting a run. If there is no live snake, the panel waits, offers Start
+ * run, and can arm a takeover for the next run.
  *
- * Usage: python slither_bot.py, or open https://slither.io, start a run,
- * then paste this file in the DevTools console (or use the loader). Click
- * "Take over". Click "Release" (or Alt+Shift+X) to stop steering; page
- * input remains locked to the panel.
+ * Usage: python slither_bot.py, or open https://slither.io and paste this
+ * file in the DevTools console (or use the loader). On the start screen click
+ * "Start run"; once live click "Take over". Click "Release" (or Alt+Shift+X)
+ * to stop steering; page input remains locked to the panel.
  *
  * The panel lives in a shadow root so the game's CSS cannot reach it.
  * While takeover is active it:
@@ -38,6 +41,9 @@
   var VERSION = '0.4.0';
   var STORAGE_KEY = 'slitherTrainer.settings.v1';
   var TAU = Math.PI * 2;
+  var START_NICK_MAX = 24;
+  var START_SETTLE_MS = 1000;
+  var START_PENDING_MS = 20000;
 
   // ---- planner tunables ------------------------------------------------
   // The planner is a risk-adjusted expected-value search. Survival is a hard
@@ -157,6 +163,7 @@
     radarRange: 2400,
     boostEscape: true,
     autoArm: true,
+    nickname: '',
     x: null,
     y: null
   };
@@ -210,6 +217,8 @@
     s.radarRange = clamp(num(s.radarRange, DEFAULT_SETTINGS.radarRange), 800, TUNE.THREAT_RANGE);
     s.boostEscape = !!s.boostEscape;
     s.autoArm = !!s.autoArm;
+    s.nickname = String(s.nickname === null || s.nickname === undefined ? '' : s.nickname)
+      .slice(0, START_NICK_MAX);
     s.x = (s.x === null || s.x === undefined || s.x === '') ? null : num(s.x, null);
     s.y = (s.y === null || s.y === undefined || s.y === '') ? null : num(s.y, null);
     return s;
@@ -226,6 +235,7 @@
         radarRange: state.settings.radarRange,
         boostEscape: state.settings.boostEscape,
         autoArm: state.settings.autoArm,
+        nickname: state.settings.nickname,
         x: state.settings.x,
         y: state.settings.y
       }));
@@ -237,6 +247,8 @@
     settings: loadSettings(),
     takeover: false,
     armed: false,
+    startPending: false,
+    startPendingAt: 0,
     hidden: false,
     minimized: false,
     sessionId: null,

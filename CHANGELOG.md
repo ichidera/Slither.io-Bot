@@ -31,10 +31,26 @@ definitions.
   content. Panel controls stay usable, hotkeys are handled before page scripts,
   **Release** restores saved game handlers but keeps the lock, and the trainer
   boots only in the top-level frame.
+- **Panel-owned start / Play again:** the panel shows an explicit **Start run**
+  control on the start screen and **Play again** after death, plus an optional
+  persisted nickname. A click invokes the game's own `play_btn.elem.onclick`
+  directly, blocks duplicate pending clicks, and never starts on launch, death
+  or a timer.
+- **Responsive touch panel:** safe-area margins, scrollable body, 44 px buttons,
+  40 px header icons, compact landscape radar and host-level compensation for
+  slither.io's mobile `initial-scale=0.7` scale keep the panel readable and
+  touch-sized without changing game layout.
 - **Tests:** `tests/trainer/fixtures/guard.html` and
   `tests/trainer/suites/test_launcher.py` cover URL classification, no
   auto-Play, reject-only cookie cleanup, dynamic social removal, input locking
-  and panel interaction offline. Root `requirements.txt` supplies Playwright.
+  and panel interaction offline. `tests/trainer/fixtures/start.html` and
+  `tests/trainer/suites/test_panel.py` add 73 checks for explicit
+  start/Play again, nickname sync, pending/duplicate protection, armed
+  takeover, no automatic restart, and mobile touch/layout at portrait,
+  landscape, small and scaled (`0.7`) viewports. The scaled fixture was also
+  validated on a connected Android device (Chrome 104, `0.700` page scale) for
+  physical panel fit, touch sizes, hidden restore tab, explicit Start activation
+  and drag geometry. Root `requirements.txt` supplies Playwright.
 
 ### Changed
 
@@ -53,7 +69,12 @@ definitions.
 - **Takeover checks:** expanded from `31` to `35` for permanent page keyboard/
   Play locking, panel pointer usability and panel dragging without page event
   leakage; panel status/notes no longer ask the user to start a run directly in
-  the locked tab.
+  the locked tab. The panel now starts and replays only from its explicit
+  **Start run / Play again** control.
+- **Full suite coverage:** `31/31` closed-loop modes, `35/35` takeover checks,
+  `42/42` hunt/radar/UI checks, `14/14` launcher checks and `73/73` panel
+  start/responsive/mobile checks in both installed Chrome and Edge, plus the
+  60 fps benchmark.
 
 ---
 
