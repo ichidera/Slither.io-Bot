@@ -13,8 +13,9 @@ planner rewrite.
 
 ## Files likely involved
 
-- [ ] `src/trainer/` module plus rebuilt, gitignored `dist/trainer.js`
-- [ ] `tests/trainer/fixtures/sim_modes.html` or a suite assertion
+- [ ] `src/trainer/` or `src/launcher/` module plus rebuilt, gitignored
+      `dist/trainer.js` when trainer source changed
+- [ ] `tests/trainer/fixtures/sim_modes.html`, `guard.html`, or a suite assertion
 - [ ] `docs/trainer/guide.md`
 - [ ] `docs/architecture.md` / `docs/trainer/modules.md`
 - [ ] `docs/trainer/testing.md` / `docs/performance.md`
@@ -25,9 +26,9 @@ planner rewrite.
 - [ ] The change is behind a setting if it affects steering.
 - [ ] `python scripts/build.py --check` and `node --check dist/trainer.js` pass.
 - [ ] A deterministic scenario or assertion fails before and passes after.
-- [ ] Chrome and Edge suites pass (`31/31`, `31/31`, `42/42`).
+- [ ] Chrome and Edge suites pass (`31/31`, `35/35`, `42/42`, `14/14`).
 - [ ] A live result is recorded when the issue needs live evidence.
-- [ ] The production trainer still never starts or restarts a run.
+- [ ] The trainer and launcher still never start or restart a run.
 
 ## Mentorship notes
 

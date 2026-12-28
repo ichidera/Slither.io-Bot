@@ -1,11 +1,15 @@
 # Trainer testing and the v0.4.0 hunting/map update
 
-This document covers the browser-injectable trainer in `src/trainer/`, its
-offline Playwright tests in `tests/trainer/`, the v0.2.1 body-visibility fix,
-the v0.3.0 hunting/safety changes, and the v0.4.0 peer/map/feed changes.
+This document covers the browser-injectable trainer in `src/trainer/`, the
+desktop launcher in `src/launcher/`, its offline Playwright tests in
+`tests/trainer/`, the v0.2.1 body-visibility fix, the v0.3.0 hunting/safety
+changes, and the v0.4.0 peer/map/feed changes.
 
-The production trainer still does **not** launch a browser, navigate, click
-**Play**, reconnect, or create a run. The Playwright harness is test-only.
+The trainer bundle still does **not** launch a browser, navigate, click
+**Play**, reconnect, or create a run. The production launcher (`slither_bot.py`)
+opens the installed browser, blocks overlay/social widgets, injects the trainer
+and locks page input to the panel; it also never clicks **Play** or starts a
+run. The Playwright suites are offline and never contact slither.io.
 
 ---
 
@@ -178,18 +182,20 @@ Chrome and Edge channels.
 ## Test harness
 
 The suite is in `tests/trainer/`. It uses Playwright with the browser that
-owns the default HTTP handler on Windows:
+owns the default HTTP handler on Windows. Detection now lives in
+`src/launcher/browser.py` and is shared by the launcher and tests:
 
 - `ChromeHTML` -> Playwright `channel="chrome"`;
 - `MSEdgeHTM` -> Playwright `channel="msedge"`;
 - otherwise the other installed channel, then bundled Chromium.
 
-Set `TRAINER_BROWSER=chrome`, `msedge`, or `chromium` to override detection.
-The browser channel does not download a browser; only the bundled-Chromium
-fallback needs `python -m playwright install chromium`.
+Set `SLITHER_BROWSER` or `TRAINER_BROWSER` to `chrome`, `msedge`, or
+`chromium` to override detection. The browser channel does not download a
+browser; only the bundled-Chromium fallback needs
+`python -m playwright install chromium`.
 
 ```bash
-python -m pip install -r tests/trainer/requirements.txt
+python -m pip install -r requirements.txt
 python scripts/build.py
 python scripts/run_tests.py
 ```
@@ -211,13 +217,16 @@ Individual suites:
 | Command | Checks |
 | --- | --- |
 | `python tests/trainer/suites/test_modes.py` | 31 closed-loop scenarios: walls, head-on, crossing, hunting, peer/equal prey, evasive pressure, tail-bait, corpse feast, map exploration, radar, and four body regressions. |
-| `python tests/trainer/suites/test_takeover.py` | 31 takeover/release, transient reconnect, death handling, handler restoration and input-shield checks. |
+| `python tests/trainer/suites/test_takeover.py` | 35 takeover/release, transient reconnect, death handling, handler restoration, permanent input-lock and panel-drag checks. |
 | `python tests/trainer/suites/test_hunt_radar.py` | 42 hunt/cut/kill, feast, radar range/drawing, map/Explore, arena-jitter and panel-control checks. |
+| `python tests/trainer/suites/test_launcher.py` | 14 launcher guard checks: URL classification, no auto-Play, reject-only cookie cleanup, dynamic social removal, tab input locking and panel usability. |
 | `python tests/trainer/suites/bench.py` | Planner FPS with five enemies and 120 points each. |
 | `python tests/trainer/suites/bench.py --enemies 24 --segments 140` | Crowded-scene FPS stress test. |
 
 `--headed` shows the browser. `test_modes.py --modes body_far_head` runs one
-scenario. The test pages are local files; they do not contact slither.io.
+scenario. All fixture pages are local files; the offline suites do not contact
+slither.io. `test_launcher.py` uses `guard.html` and exercises the real
+`install_guard()` injection path without opening the live site.
 
 The body scenarios specifically check:
 
@@ -240,8 +249,9 @@ run with the installed Chrome 155 channel and rerun with Edge 158.0.4370.45.
 
 ```text
 test_modes.py       31/31 modes passed (Chrome and Edge)
-test_takeover.py    31/31 checks passed (Chrome and Edge)
+test_takeover.py    35/35 checks passed (Chrome and Edge)
 test_hunt_radar.py  42/42 checks passed (Chrome and Edge)
+test_launcher.py    14/14 checks passed (Chrome and Edge)
 bench.py            60 fps, 5 enemies x 120 points (Chrome and Edge)
 bench.py --enemies 24 --segments 140
                     60 fps, 24 enemies x 140 points (Chrome and Edge)
@@ -275,7 +285,8 @@ threshold.
 The v0.4.0 harness attached to a manually started run and clicked **Take over**
 after the snake was live. The production trainer never started a run, navigated,
 clicked **Play Again**, or reconnected; only the external harness started the
-browser and the initial game run.
+browser and the initial game run. The current production launcher can open the
+game tab itself but still never clicks **Play** or starts a run.
 
 The best run observed on the current build:
 
@@ -363,10 +374,14 @@ deterministic check for the ramming fix.
 The user should still do a short live test before publishing, because the
 offline pages cannot reproduce the live server:
 
+For live takeover checks, start the run before manual injection because the
+permanent input lock is active as soon as the trainer loads:
+
 1. Start slither.io manually and spawn a snake.
 2. Build with `python scripts/build.py`, then paste `dist/trainer.js` into the
    DevTools console.
-3. Confirm the panel header shows `v0.4.0`.
+3. Confirm the panel header shows the expected version and direct page input
+   is locked outside the panel.
 4. Click **Take over** and check steering, radar and FPS.
 5. Approach a long snake's body, preferably with its head off-screen; confirm
    the trainer turns away instead of crossing it.
@@ -374,9 +389,19 @@ offline pages cannot reproduce the live server:
    bails out instead of pressing its head into the target body.
 7. Let an equal-or-smaller fast snake chase from behind; confirm the trainer holds its line
    and the chaser hits the trailing body instead of the trainer cutting away.
-8. Click **Release** and `Alt+Shift+X`; confirm the game gets control back.
+8. Click **Release** and `Alt+Shift+X`; confirm steering stops and panel input
+   still works while the tab remains locked.
 9. Let the snake die once and confirm the trainer stops without clicking
    **Play Again** or creating a new run.
+
+Launcher smoke check (no run should start):
+
+1. Run `python slither_bot.py`.
+2. Confirm the installed browser opens the start screen with the panel visible,
+   no cookie/consent prompt or Like/Follow/social box, and no game run started.
+3. Confirm clicking the game tab/Play or typing does nothing, while a panel
+   button (for example minimize) responds.
+4. Close the browser window and confirm the launcher exits cleanly.
 
 ---
 
@@ -399,8 +424,9 @@ offline pages cannot reproduce the live server:
 - Live map coverage was `1.9%` (`13` of `673` cells) in that run. The frontier
   is only a calm-area vote; crowd pressure kept the best run farming locally.
 - The v0.4.0 modes and panel changes passed in both installed Chrome and Edge.
-  Live Edge injection still needs a different loader or an already-open page
-  because the installed Edge channel blocks the local script fetch.
+  Live Edge injection via the old local-script fetch path can be blocked by the
+  installed Edge channel; the launcher now uses init-script injection, but a
+  headed live Edge check should still be done before relying on that channel.
 - Bots may violate the game's terms of service. Use the trainer sparingly and
   only on a run you started yourself.
 

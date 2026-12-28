@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tests.trainer.helpers.paths import FIXTURES, require_bundle
-from tests.trainer.helpers.playwright_browser import add_browser_args, launch_browser
+from src.launcher.browser import add_browser_args, launch_browser
 
 TRAINER = require_bundle()
 SIM = FIXTURES / "sim_modes.html"

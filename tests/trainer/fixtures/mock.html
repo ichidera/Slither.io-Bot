@@ -3,6 +3,8 @@
 <head><meta charset="utf-8"><title>trainer mock</title></head>
 <body style="margin:0;background:#111;color:#eee;font-family:sans-serif;">
 <canvas id="game" width="1280" height="800"></canvas>
+<input id="pageInput" type="text" style="position:fixed;left:20px;bottom:20px;width:160px;">
+<button id="pagePlay" type="button" style="position:fixed;left:200px;bottom:20px;">Play</button>
 <script>
 (function () {
   function makePts(tailX, headX, y, n) {
@@ -62,6 +64,9 @@
     window.__gameMouseUps = (window.__gameMouseUps || 0) + 1;
     if (window.slither) window.slither.wmd = false;
   });
+  window.addEventListener('pointermove', function () {
+    window.__gamePointerMoves = (window.__gamePointerMoves || 0) + 1;
+  });
   window.play_btn = {
     elem: {
       onclick: function () {
@@ -69,6 +74,15 @@
       }
     }
   };
+  window.addEventListener('keydown', function () {
+    window.__gameKeyDowns = (window.__gameKeyDowns || 0) + 1;
+  });
+  var playBtn = document.getElementById('pagePlay');
+  if (playBtn) {
+    playBtn.addEventListener('click', function () {
+      window.play_btn.elem.onclick();
+    });
+  }
 })();
 </script>
 </body>

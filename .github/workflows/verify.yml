@@ -22,7 +22,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check dist/trainer.js
+          node --check src/launcher/overlays.js
           node --check src/probe/state_probe.js
           node --check src/trainer/loaders/trainer.user.js
       - name: Check Python syntax
-        run: python -m compileall -q scripts tests
+        run: python -m compileall -q scripts tests src slither_bot.py

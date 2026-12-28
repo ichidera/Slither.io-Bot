@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tests.trainer.helpers.paths import FIXTURES, require_bundle
-from tests.trainer.helpers.playwright_browser import add_browser_args, launch_browser
+from src.launcher.browser import add_browser_args, launch_browser
 
 TRAINER = str(require_bundle())
 MOCK = FIXTURES / "mock.html"
@@ -49,8 +49,10 @@ def state(page):
             wmd: !!(window.slither && window.slither.wmd),
             origHandler: window.onmousemove === window.__origMouseMove,
             gameMoves: window.__gameMouseMoves || 0,
+            gamePointers: window.__gamePointerMoves || 0,
             gameDowns: window.__gameMouseDowns || 0,
             gameUps: window.__gameMouseUps || 0,
+            gameKeys: window.__gameKeyDowns || 0,
             playClicks: window.__playClicks || 0
           };
         }"""
@@ -113,7 +115,7 @@ def main():
         check("mousedown shielded", s["gameDowns"] == 0, str(s["gameDowns"]))
         check("mouseup shielded", s["gameUps"] == 0, str(s["gameUps"]))
 
-        # Release restores control.
+        # Release restores handlers, but page input stays locked to the panel.
         shadow(page, "root.getElementById('releaseBtn').click()")
         page.wait_for_timeout(250)
         s = state(page)
@@ -123,7 +125,7 @@ def main():
         page.mouse.move(300, 300)
         page.wait_for_timeout(120)
         s = state(page)
-        check("game receives mouse after release", s["gameMoves"] > before, f'{before} -> {s["gameMoves"]}')
+        check("page input stays shielded after release", s["gameMoves"] == before, f'{before} -> {s["gameMoves"]}')
 
         # Moving over or clicking the panel while idle must not steer or boost.
         before = s["gameDowns"]
@@ -141,6 +143,66 @@ def main():
         page.wait_for_timeout(120)
         s = state(page)
         check("panel click shielded", s["gameDowns"] == before, f'{before} -> {s["gameDowns"]}')
+
+        # Direct tab input is locked permanently: typing, clicking Play and
+        # clicking page controls must do nothing, while the panel still works.
+        page.evaluate("() => document.getElementById('pageInput').focus()")
+        page.keyboard.type("wasd")
+        page.wait_for_timeout(120)
+        typed = page.evaluate("() => document.getElementById('pageInput').value")
+        s = state(page)
+        check("page keyboard locked", typed == "" and s["gameKeys"] == 0, f'value={typed!r} keys={s["gameKeys"]}')
+
+        play_before = s["playClicks"]
+        play_box = page.evaluate(
+            "() => { const r = document.getElementById('pagePlay').getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}; }"
+        )
+        page.mouse.click(play_box["x"] + play_box["w"] / 2, play_box["y"] + play_box["h"] / 2)
+        page.wait_for_timeout(120)
+        s = state(page)
+        check("page Play click locked", s["playClicks"] == play_before, f'{play_before} -> {s["playClicks"]}')
+
+        min_box = shadow(
+            page,
+            "(() => { const r = root.getElementById('minBtn').getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}; })()"
+        )
+        page.mouse.click(min_box["x"] + min_box["w"] / 2, min_box["y"] + min_box["h"] / 2)
+        page.wait_for_timeout(120)
+        minimized = page.evaluate("() => window.__slitherTrainer.state.minimized")
+        check("panel controls receive pointer input", minimized, str(minimized))
+        page.mouse.click(min_box["x"] + min_box["w"] / 2, min_box["y"] + min_box["h"] / 2)
+        page.wait_for_timeout(120)
+
+        # Panel header dragging works without exposing pointer events to page
+        # listeners or shifting the game's own mouse handlers.
+        hdr_box = shadow(
+            page,
+            "(() => { const r = root.getElementById('hdr').getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}; })()",
+        )
+        host_before = page.evaluate(
+            "() => { const r = document.getElementById('slither-trainer-host').getBoundingClientRect(); return {x:r.x,y:r.y}; }"
+        )
+        before_drag = state(page)
+        drag_x = hdr_box["x"] + hdr_box["w"] / 2
+        drag_y = hdr_box["y"] + hdr_box["h"] / 2
+        page.mouse.move(drag_x, drag_y)
+        page.mouse.down()
+        page.mouse.move(drag_x - 120, drag_y + 80, steps=4)
+        page.mouse.up()
+        page.wait_for_timeout(150)
+        host_after = page.evaluate(
+            "() => { const r = document.getElementById('slither-trainer-host').getBoundingClientRect(); return {x:r.x,y:r.y}; }"
+        )
+        after_drag = state(page)
+        check(
+            "panel drag works with page input shielded",
+            host_after["x"] < host_before["x"] - 20
+            and after_drag["gameMoves"] == before_drag["gameMoves"]
+            and after_drag["gamePointers"] == before_drag["gamePointers"]
+            and after_drag["gameDowns"] == before_drag["gameDowns"]
+            and after_drag["gameUps"] == before_drag["gameUps"],
+            f'host={host_before}->{host_after} pageMoves={before_drag["gameMoves"]}->{after_drag["gameMoves"]} pagePointers={before_drag["gamePointers"]}->{after_drag["gamePointers"]}',
+        )
 
         # Emergency release while idle must not touch the player's steering.
         page.mouse.move(300, 300)

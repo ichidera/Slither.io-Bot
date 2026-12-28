@@ -21,7 +21,7 @@ What went wrong, and what did you expect instead?
 
 ## Reproduction
 
-- Start method (manual run, DevTools injection, userscript):
+- Start method (launcher, manual run + DevTools injection, userscript):
 - Browser and version:
 - Trainer version or commit:
 - Settings changed from default:
@@ -50,7 +50,7 @@ unrelated local paths, personal data and uncurated logs.
 
 - OS:
 - Browser/channel:
-- Python and Playwright version (test harness only):
+- Python and Playwright version (launcher/test harness):
 - Commit or bundle version:
 
 ## Additional context

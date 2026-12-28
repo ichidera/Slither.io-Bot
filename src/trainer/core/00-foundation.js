@@ -1,28 +1,34 @@
 /* Slither.io Trainer Panel
  * ------------------------------------------------------------------
- * Injects a small control panel into an already-running slither.io tab
- * and steers the snake that is currently on screen.
+ * Injects a small control panel into a slither.io tab and steers the
+ * snake that is currently on screen. The panel is the only interaction
+ * surface: direct page input stays locked to it for the whole session,
+ * even before a run exists.
  *
- * It never launches a browser, never navigates, never clicks Play and
- * never reconnects. If there is no live snake, it waits or arms for the
- * next run that the user starts manually.
+ * The trainer bundle itself never launches a browser, navigates, clicks
+ * Play, reconnects, or creates a run. The production launcher
+ * (slither_bot.py) opens the tab and injects this bundle without starting
+ * a run. If there is no live snake, the panel waits or arms.
  *
- * Usage: open https://slither.io, start a run, then paste this file in
- * the DevTools console (or install trainer.user.js with Tampermonkey).
- * Click "Take over". Click "Release" (or Alt+Shift+X) to give control
- * back immediately.
+ * Usage: python slither_bot.py, or open https://slither.io, start a run,
+ * then paste this file in the DevTools console (or use the loader). Click
+ * "Take over". Click "Release" (or Alt+Shift+X) to stop steering; page
+ * input remains locked to the panel.
  *
  * The panel lives in a shadow root so the game's CSS cannot reach it.
  * While takeover is active it:
  *   - writes window.xm / window.ym (screen-centre offsets);
  *   - writes window.slither.wmd (boost) and window.wmd for older clients;
- *   - temporarily replaces the game's mouse/touch handlers;
- *   - blocks game input events outside the panel.
+ *   - temporarily replaces the game's mouse/touch handlers.
  * On release it restores the handlers it replaced.
  * ------------------------------------------------------------------
  */
 (function () {
   'use strict';
+
+  // The panel is only meaningful in the top-level game page, never in an ad
+  // or social iframe.
+  if (window.top !== window) return;
 
   if (window.__slitherTrainer && window.__slitherTrainer.version) {
     console.info('[trainer] already installed');

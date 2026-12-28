@@ -4,7 +4,8 @@
     python scripts/run_tests.py --headed
     python scripts/run_tests.py --quick
 
-This is a test-only runner. The trainer itself never launches a browser.
+The production browser launcher is ``slither_bot.py``; this script only runs
+the offline local-fixture suites.
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ def main() -> int:
         + (["--seconds", "4"] if args.quick else []),
         [sys.executable, str(SUITES / "test_takeover.py"), *browser_args],
         [sys.executable, str(SUITES / "test_hunt_radar.py"), *browser_args],
+        [sys.executable, str(SUITES / "test_launcher.py"), *browser_args],
         [sys.executable, str(SUITES / "bench.py"), *browser_args],
     ]
 

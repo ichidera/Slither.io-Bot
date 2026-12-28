@@ -71,7 +71,6 @@
     bindUi();
     installInputShield();
     installPanelShield();
-    installHotkeys();
     requestAnimationFrame(tick);
 
     window.__slitherTrainer = {
@@ -103,7 +102,7 @@
     };
 
     console.info('[trainer] panel ready v' + VERSION +
-      ' \u2014 it starts nothing; it takes over the run you already started.');
+      ' \u2014 page input is locked to the panel.');
   }
 
   boot();

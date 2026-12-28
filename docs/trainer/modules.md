@@ -26,13 +26,31 @@ there is no second runtime with different behaviour.
 | `strategy/30-planner.js` | rollout evaluation, collision/wall scoring, food lanes, hunt maneuvers, boost gates |
 | `interface/40-control.js` | input writes, release, snapshots, control/sample ticks |
 | `interface/50-panel.js` | shadow-DOM panel, controls, radar, status and map readout |
-| `interface/60-input.js` | input shielding, takeover/release, auto-arm, hotkeys |
-| `runtime/70-main.js` | animation loop, session lifecycle, public API, boot |
+| `interface/60-input.js` | permanent page-input lock, takeover/release, auto-arm, hotkeys |
+| `runtime/70-main.js` | animation loop, session lifecycle, public API, boot (top frame only) |
 
 The modules share one closure. A module can call a function declared in a later
 module because the bundle is a single script and function declarations are
 hoisted; the ordering above is for readability and state initialisation, not a
 runtime module system.
+
+## Launcher modules
+
+The production launcher is a separate Python layer. It opens the page but never
+starts a run, and it is the only production code allowed to launch a browser:
+
+| Source | Responsibility |
+| --- | --- |
+| `slither_bot.py` | Thin root entry point; friendly dependency error and delegation to `src/launcher/app.py` |
+| `src/launcher/app.py` | Ensure `dist/trainer.js` with `scripts/build.py --check`/build; launch a fresh context; install guards; open slither.io; wait for browser close |
+| `src/launcher/browser.py` | Detect the Windows default Chrome/Edge channel, launch installed channels or bundled Chromium, shared with offline tests |
+| `src/launcher/guard.py` | Abort known social/consent/tracking requests and `/social-box`; inject `overlays.js` and the trainer bundle before page scripts |
+| `src/launcher/overlays.js` | All-frame overlay cleanup: hide consent/social CSS, click reject-only cookie buttons, hide consent dialogs, remove Like/Follow/social nodes dynamically |
+
+The launcher's headed game mode uses GPU and window maximization; tests use the
+same detection with conservative headless flags. `context.new_context()` is
+fresh and ephemeral, so consent state and cookies do not persist between
+sessions.
 
 ## Planner flow
 
@@ -113,6 +131,7 @@ python scripts/run_tests.py
 
 The runner rebuilds `dist/trainer.js` before executing the suites.
 
-It covers closed-loop hunt/escape/tail/map scenarios, takeover and input
-shielding, corpse/radar/UI checks, and a synthetic 5-enemy FPS budget. Live
-runs remain server-dependent and are not asserted by the offline suite.
+It covers closed-loop hunt/escape/tail/map scenarios, 35 takeover and
+input-locking checks, 42 corpse/radar/UI checks, 14 launcher/guard checks, and
+a synthetic 5-enemy FPS budget. Live runs remain server-dependent and are not
+asserted by the offline suite.

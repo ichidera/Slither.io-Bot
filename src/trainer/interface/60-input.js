@@ -1,12 +1,26 @@
   // ---- input shield ----------------------------------------------------
+  // The panel is the sole interaction surface. Page input stays blocked for
+  // the entire session, not only while takeover is active.
   var GAME_HANDLER_KEYS = ['onmousemove', 'onmousedown', 'ontouchstart', 'ontouchmove', 'ontouchend'];
+  var INPUT_LOCK_STYLE_ID = 'slither-trainer-input-lock';
   var savedHandlers = null;
   var stubHandlers = null;
-  var BLOCK_EVENTS = ['mousemove', 'mousedown', 'mouseup', 'pointermove', 'pointerdown',
-    'pointerup', 'touchstart', 'touchmove', 'touchend', 'click', 'contextmenu', 'wheel'];
-  var BLOCK_KEYS = {
-    Space: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Enter: 1
-  };
+  var BLOCK_EVENTS = [
+    'mousemove', 'mousedown', 'mouseup', 'mouseover', 'mouseout', 'dblclick',
+    'pointermove', 'pointerdown', 'pointerup', 'pointerover', 'pointerout',
+    'pointercancel', 'touchstart', 'touchmove', 'touchend', 'touchcancel',
+    'click', 'auxclick', 'contextmenu', 'wheel', 'dragstart', 'drag', 'drop',
+    'selectstart', 'copy', 'cut', 'paste', 'beforeinput', 'input', 'change',
+    'compositionstart', 'compositionupdate', 'compositionend', 'focusout'
+  ];
+
+  function hotkeyAction(e) {
+    if (e.type !== 'keydown' || !e.altKey || e.repeat) return '';
+    if (e.code === 'KeyB') return 'B';
+    if (e.code === 'KeyT') return 'T';
+    if (e.code === 'KeyX' && e.shiftKey) return 'X';
+    return '';
+  }
 
   function isPanelEvent(e) {
     if (!host) return false;
@@ -55,62 +69,93 @@
   }
 
   function onShieldEvent(e) {
-    // Idle input belongs to the player, except while the panel is being
-    // dragged: moving the panel must not also steer the snake.
-    if (!state.takeover && !drag) return;
+    // Dragging the panel tracks the pointer outside the host, but the wall of
+    // page input still holds: route drag pointer events internally instead of
+    // letting them propagate to page listeners.
+    if (drag) {
+      if (e.type === 'pointermove') {
+        if (e.cancelable) e.preventDefault();
+        e.stopImmediatePropagation();
+        onDragMove(e);
+        return;
+      }
+      if (e.type === 'pointerup' || e.type === 'pointercancel') {
+        if (e.cancelable) e.preventDefault();
+        e.stopImmediatePropagation();
+        onDragEnd(e);
+        return;
+      }
+    }
     if (isPanelEvent(e)) return;
-    // Dragging tracks the pointer outside the panel. Let only the pointer
-    // events that drive the drag through; game mouse/touch input stays blocked.
-    if (drag && (e.type === 'pointermove' || e.type === 'pointerup' || e.type === 'pointercancel')) return;
     if (e.cancelable) e.preventDefault();
     e.stopImmediatePropagation();
   }
 
   function onShieldKey(e) {
-    if (!state.takeover) return;
-    if (isPanelEvent(e)) return;
-    if (BLOCK_KEYS[e.code] || BLOCK_KEYS[e.key]) {
+    var action = hotkeyAction(e);
+    if (action) {
       if (e.cancelable) e.preventDefault();
       e.stopImmediatePropagation();
+      if (action === 'B') setHidden(!state.hidden);
+      else if (action === 'T') toggleTakeover();
+      else if (action === 'X') stopTakeover(false, 'hotkey release');
+      return;
     }
+    if (isPanelEvent(e)) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+
+  function onShieldFocus(e) {
+    if (isPanelEvent(e)) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopImmediatePropagation();
+    var target = e.target;
+    if (target && typeof target.blur === 'function') target.blur();
+  }
+
+  function installInputLockStyle() {
+    if (!document.documentElement || document.getElementById(INPUT_LOCK_STYLE_ID)) return;
+    var style = document.createElement('style');
+    style.id = INPUT_LOCK_STYLE_ID;
+    style.textContent = [
+      'html > body,',
+      'html > body *,',
+      'html > *:not(#slither-trainer-host),',
+      'html > *:not(#slither-trainer-host) * {',
+      '  pointer-events: none !important;',
+      '  user-select: none !important;',
+      '  -webkit-user-select: none !important;',
+      '  -webkit-user-drag: none !important;',
+      '}',
+      'html > body { cursor: default !important; }'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(style);
   }
 
   function installInputShield() {
+    installInputLockStyle();
     var opts = { capture: true, passive: false };
     for (var i = 0; i < BLOCK_EVENTS.length; i++) {
       window.addEventListener(BLOCK_EVENTS[i], onShieldEvent, opts);
     }
     window.addEventListener('keydown', onShieldKey, true);
     window.addEventListener('keyup', onShieldKey, true);
+    window.addEventListener('keypress', onShieldKey, true);
+    window.addEventListener('focusin', onShieldFocus, true);
   }
 
   function installPanelShield() {
     var stop = function (e) { e.stopPropagation(); };
     var types = ['mousemove', 'pointermove', 'touchmove',
       'mousedown', 'mouseup', 'pointerdown', 'pointerup',
-      'touchstart', 'touchend', 'click', 'contextmenu', 'wheel'];
+      'touchstart', 'touchend', 'click', 'dblclick', 'contextmenu', 'wheel',
+      'keydown', 'keyup', 'keypress', 'beforeinput', 'input', 'change',
+      'focusin', 'focusout', 'selectstart', 'copy', 'cut', 'paste',
+      'dragstart', 'drag', 'drop'];
     for (var i = 0; i < types.length; i++) {
       host.addEventListener(types[i], stop, { passive: false });
     }
-  }
-
-  function installHotkeys() {
-    window.addEventListener('keydown', function (e) {
-      if (!e.altKey || e.repeat) return;
-      if (e.code === 'KeyB') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        setHidden(!state.hidden);
-      } else if (e.code === 'KeyT') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        toggleTakeover();
-      } else if (e.code === 'KeyX' && e.shiftKey) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        stopTakeover(false, 'hotkey release');
-      }
-    }, true);
   }
 
   // ---- takeover --------------------------------------------------------
@@ -177,7 +222,7 @@
     releaseSteering();
     state.lastUiAt = 0;
     updateUi(performance.now());
-    console.info('[trainer] armed; start or resume a run yourself');
+    console.info('[trainer] armed; waiting for a live run');
   }
 
   function stopTakeover(keepArmed, reason) {

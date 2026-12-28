@@ -1,9 +1,10 @@
 # Contributing
 
 Contributions are welcome. This project is a browser-side trainer for
-[slither.io](https://slither.io), not a game server or a headless driver. Keep
-changes focused on planning, collision avoidance, feeding, hunting, map use,
-the panel and the test harness.
+[slither.io](https://slither.io) with a small desktop launcher, not a game
+server or a headless gameplay driver. Keep changes focused on planning,
+collision avoidance, feeding, hunting, map use, the panel, the launcher guards
+and the test harness.
 
 ## Before you start
 
@@ -14,22 +15,29 @@ the panel and the test harness.
   [docs/trainer/testing.md](docs/trainer/testing.md).
 - Use only your own runs and do not disrupt other players, the server or the
   game's normal operation.
-- The production trainer is **takeover-only**. It never launches a browser,
+- The trainer bundle is **takeover-only**. It never launches a browser,
   navigates, clicks **Play**, reconnects or creates a run. Do not add any of
   those actions to `src/trainer/`.
+- The production launcher (`slither_bot.py` / `src/launcher/`) may launch a
+  fresh browser and open the game page, but must never click **Play**, start or
+  restart a run, reconnect, or send game actions. It must preserve the request
+  guards, reject-only cookie/social cleanup and permanent page-input lock.
 
 ## Repository layout
 
 ```text
+slither_bot.py          thin production launcher entry point
+requirements.txt        Playwright dependency for launcher and tests
 .github/                issue templates, PR template, CI and publish workflows
 assets/screenshots/     curated game and trainer screenshots by version
 docs/                   architecture, probe, performance and trainer guides
 scripts/                build.py and run_tests.py entry points
+src/launcher/           browser launch, guards, overlays and injection
 src/trainer/            maintained modules grouped by concern
   core/                 foundation, settings and shared state
   world/                client-state readers and map coverage
   strategy/             hunting, feeding and rollout planner
-  interface/            steering control, panel UI and input shield
+  interface/            steering control, panel UI and permanent input lock
   runtime/              animation loop and boot
   loaders/              userscript and bookmarklet loaders
 src/probe/              read-only client-state probe
@@ -40,13 +48,13 @@ dist/                   generated bundle (gitignored; python scripts/build.py)
 ## Development setup
 
 ```bash
-python -m pip install -r tests/trainer/requirements.txt
+python -m pip install -r requirements.txt
 python scripts/build.py
 ```
 
-The test harness prefers the installed default browser (Chrome or Edge via
-Playwright channels). Bundled Chromium can be installed only if neither channel
-is available:
+The shared browser helper in `src/launcher/browser.py` prefers the installed
+default browser (Chrome or Edge via Playwright channels). Bundled Chromium can
+be installed only if neither channel is available:
 
 ```bash
 python -m playwright install chromium
@@ -66,8 +74,9 @@ python -m playwright install chromium
    ```
 
 3. **Add or update a focused test.** Movement, collision, peer rules, input
-   shielding, map state and UI changes need a scenario in
-   `tests/trainer/fixtures/sim_modes.html` or an assertion in an existing suite.
+   shielding/locking, launcher guards, map state and UI changes need a scenario
+   in `tests/trainer/fixtures/sim_modes.html`, `guard.html`, or an assertion in
+   an existing suite.
 4. **Run the full suites.**
 
    ```bash
@@ -75,16 +84,19 @@ python -m playwright install chromium
    TRAINER_BROWSER=msedge python scripts/run_tests.py
    ```
 
-   Expected counts are `31/31` modes, `31/31` takeover checks and `42/42`
-   hunt/radar/map/UI checks per browser. The benchmark is informational.
+   Expected counts are `31/31` modes, `35/35` takeover checks, `42/42`
+   hunt/radar/map/UI checks and `14/14` launcher guard checks per browser. The
+   benchmark is informational.
 5. **Run a live check** when the change affects behaviour rather than only UI or
    tests. See [Live validation](#live-validation).
 
 ## Testing rules
 
-- Offline tests must not connect to slither.io. They load local mock/simulation
-  pages and the generated bundle.
-- The test harness may launch a browser; the trainer itself must not.
+- Offline tests must not connect to slither.io. They load local mock, guard and
+  simulation pages, the generated bundle, and the local guard functions.
+- The production launcher and the test harness may launch a browser; the trainer
+  bundle itself must not. Launcher guard tests must exercise `install_guard()`
+  against a local fixture, never the live site.
 - A scenario must fail for the old behaviour and pass for the fix. Avoid adding
   a pass/fail scenario whose geometry is effectively unwinnable.
 - Keep deterministic scenarios deterministic. Do not rely on random spawns or a
@@ -102,11 +114,14 @@ python tests/trainer/suites/test_modes.py --modes hunt_peer --headed --seconds 1
 # One group only
 python tests/trainer/suites/test_modes.py --modes body_far_head,body_many,feast
 
-# Takeover and input shielding
+# Takeover and permanent input locking
 python tests/trainer/suites/test_takeover.py
 
 # Hunt, radar, map and panel UI
 python tests/trainer/suites/test_hunt_radar.py
+
+# Launcher guards, cookie/social cleanup and input lock (offline fixture)
+python tests/trainer/suites/test_launcher.py
 
 # FPS benchmark
 python tests/trainer/suites/bench.py
@@ -126,20 +141,24 @@ Live runs are evidence, not a unit test. A useful report includes:
 
 ### Manual protocol
 
-1. Open <https://slither.io> yourself and start a run with nickname `test` when
-   a generic nickname is appropriate.
+1. For takeover evidence, open <https://slither.io> yourself and start a run
+   with nickname `test` when a generic nickname is appropriate. Start the run
+   **before** injecting because the trainer locks direct page input.
 2. Build with `python scripts/build.py`, then inject `dist/trainer.js` through
-   DevTools, or use the userscript.
+   DevTools. Alternatively use the launcher (`python slither_bot.py`) for its
+   no-run-started, locked-tab start-screen smoke check.
 3. Click **Take over** and confirm the panel says `Takeover active`.
 4. Let the run continue until a real death or the chosen time limit. Do not
-   click **Play Again** from the trainer; it has no such action.
-5. Release or let death stop control, then record the values above.
+   click **Play Again** from the trainer or launcher; neither has such an action.
+5. Release or let death stop control, then record the values above. Direct tab
+   input stays locked to the panel.
 6. Save only curated screenshots. Keep probe logs, traces and temporary death
    captures out of git; they are covered by `.gitignore`.
 
-A separate local automation harness can start a browser for testing, but it
-must remain outside `src/trainer/` and must not be required by the production
-trainer. Prefer the installed default browser for parity with the userscript.
+The production launcher opens the page and guards it, but must never click
+**Play**, start a run or reconnect. Offline tests use local fixtures. Any
+throwaway automation that starts a run for validation must remain outside the
+production paths and must not be required by the trainer or launcher.
 
 ## Planner and safety guidelines
 
@@ -166,9 +185,14 @@ trainer. Prefer the installed default browser for parity with the userscript.
 - Do not add network calls, packet writes, memory writes or edits to another
   player's state. The only legitimate writes are the game's local steering and
   boost fields while takeover is active.
-- Restore every handler or global changed during takeover; input shielding must
-  be removable without a reload.
-- Never add `play_btn`, `resetGame`, `connect` or reconnect calls.
+- Restore every game handler or global changed during takeover. The permanent
+  capture/CSS page-input lock stays active for the session and must continue to
+  allow only panel events and panel hotkeys.
+- Never add `play_btn`, `resetGame`, `connect` or reconnect calls to the trainer
+  or launcher. The launcher may only open the page, install guards and inject
+  the trainer bundle.
+- Keep launcher overlay cleanup reject-only: never click Accept, Agree or a
+  social Like/Follow control.
 
 ## Documentation
 
@@ -183,11 +207,14 @@ absolute paths in tracked files. Use relative repository paths.
       `--check` passes.
 - [ ] `node --check dist/trainer.js` passes.
 - [ ] Generated `dist/trainer.js` remains untracked and gitignored.
-- [ ] Full Chrome suite passes (`31/31`, `31/31`, `42/42`).
-- [ ] Full Edge suite passes (`31/31`, `31/31`, `42/42`).
+- [ ] Full Chrome suite passes (`31/31`, `35/35`, `42/42`, `14/14`).
+- [ ] Full Edge suite passes (`31/31`, `35/35`, `42/42`, `14/14`).
 - [ ] New behaviour has a focused failing-before/passing-after test.
-- [ ] No production launch/navigation/**Play**/reconnect action was added.
-- [ ] Takeover, release, death and input shielding still work.
+- [ ] The launcher only opens the page and never clicks **Play**/starts or
+      reconnects a run; the trainer bundle adds no launch or navigation action.
+- [ ] Cookie rejection remains reject-only; social/like widgets stay removed.
+- [ ] Takeover, release, death, permanent page-input lock and panel usability
+      still work.
 - [ ] Docs and changelog updated; no stale file references or absolute paths.
 - [ ] Live evidence included when behaviour changed, with limitations stated.
 - [ ] Screenshots curated; probe logs/traces not committed.

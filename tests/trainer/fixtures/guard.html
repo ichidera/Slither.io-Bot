@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>launcher guard fixture</title></head>
+<body style="margin:0;background:#111;color:#eee;font-family:sans-serif;">
+<script>
+window.__cookieRejected = false;
+window.__cookieAccepted = false;
+window.__playClicks = 0;
+window.__gameKeys = 0;
+window.__gameMoves = 0;
+window.addEventListener('keydown', function () {
+  window.__gameKeys = (window.__gameKeys || 0) + 1;
+});
+window.addEventListener('mousemove', function () {
+  window.__gameMoves = (window.__gameMoves || 0) + 1;
+});
+</script>
+
+<div id="cookie-banner" class="cookie-consent" style="position:fixed;left:10px;top:10px;padding:12px;background:#223;color:#fff;z-index:10;">
+  We use cookies. <button id="cookie-reject" type="button" onclick="window.__cookieRejected = true; this.parentNode.remove();">Reject all</button>
+  <button id="cookie-accept" type="button" onclick="window.__cookieAccepted = true;">Accept all</button>
+</div>
+
+<iframe id="social" src="about:blank" title="social" style="width:120px;height:40px;"></iframe>
+<div class="fb-like" id="like-widget">Like</div>
+
+<button id="pagePlay" type="button" style="position:fixed;left:200px;top:60px;" onclick="window.__playClicks = (window.__playClicks || 0) + 1;">Play</button>
+<input id="pageInput" type="text" style="position:fixed;left:20px;top:100px;width:180px;">
+<canvas id="game" width="400" height="200" style="display:block;margin-top:140px;background:#000;"></canvas>
+
+<script>
+setTimeout(function () {
+  var like = document.createElement('div');
+  like.id = 'dynamic-like';
+  like.className = 'fb-like';
+  like.textContent = 'Like';
+  document.body.appendChild(like);
+}, 150);
+</script>
+</body>
+</html>

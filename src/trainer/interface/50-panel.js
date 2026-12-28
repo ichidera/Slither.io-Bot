@@ -131,7 +131,7 @@
       '    <div class="slider"><span>Radar</span><input type="range" id="radarRange" min="800" max="2400" step="100"><output id="radarRangeOut">2400</output></div>',
       '    <label class="check"><input type="checkbox" id="boostEscape"> Allow gated boost</label>',
       '    <div class="hint"><kbd>Alt</kbd>+<kbd>B</kbd> panel &middot; <kbd>Alt</kbd>+<kbd>T</kbd> takeover<br><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> release</div>',
-      '    <div class="note">Starts nothing. Takes over the snake you already spawned.</div>',
+      '    <div class="note">Page input is locked to this panel. It never clicks Play.</div>',
       '  </div>',
       '</div>',
       '<button type="button" class="tab" id="tab" hidden title="Show trainer (Alt+B)">T</button>'
@@ -228,9 +228,6 @@
     host.style.right = 'auto';
     e.preventDefault();
     e.stopPropagation();
-    window.addEventListener('pointermove', onDragMove, true);
-    window.addEventListener('pointerup', onDragEnd, true);
-    window.addEventListener('pointercancel', onDragEnd, true);
   }
 
   function onDragMove(e) {
@@ -247,9 +244,6 @@
   function onDragEnd(e) {
     if (!drag) return;
     drag = null;
-    window.removeEventListener('pointermove', onDragMove, true);
-    window.removeEventListener('pointerup', onDragEnd, true);
-    window.removeEventListener('pointercancel', onDragEnd, true);
     state.settings.x = parseFloat(host.style.left);
     state.settings.y = parseFloat(host.style.top);
     if (!isFinite(state.settings.x)) state.settings.x = null;
@@ -328,14 +322,14 @@
     state.lastUiAt = now;
 
     var me = liveSelf();
-    var text = 'Waiting for a run \u2014 start it yourself';
+    var text = 'Waiting for a run';
     var kind = 'idle';
 
     if (state.takeover && me) {
       text = 'Takeover active \u00b7 run #' + me.id;
       kind = 'active';
     } else if (state.armed) {
-      text = me ? 'Armed \u2014 starting takeover' : 'Armed \u2014 start a run yourself';
+      text = me ? 'Armed \u2014 starting takeover' : 'Armed \u2014 waiting for a run';
       kind = 'armed';
     } else if (me) {
       text = 'Run live \u00b7 trainer idle';
@@ -370,7 +364,7 @@
       tline = 'Feast site \u00b7 ' + fmt(cd) + 'u \u00b7 kills ' + state.kills;
       tkind = 'feast';
     } else if (!state.takeover) {
-      tline = 'Trainer idle \u00b7 takes over the run you start';
+      tline = 'Trainer idle \u00b7 page input locked';
     }
     els.targetline.textContent = tline;
     els.targetline.dataset.kind = tkind;

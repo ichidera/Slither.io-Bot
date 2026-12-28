@@ -4,10 +4,12 @@ This file records measured browser-trainer runs. Scores are the game's displayed
 per-run values, not cumulative across sessions. Server population, spawn
 geometry and other players' steering are uncontrolled variables.
 
-The trainer is **takeover-only**. A person starts the run; the trainer attaches
-to that live snake. Test automation may start the browser and click **Play** for
-a validation run, but that automation is not part of the production trainer and
-is not required at runtime.
+The trainer is **takeover-only**. A person or validation harness starts the
+run; the trainer attaches to that live snake. The production launcher
+(`slither_bot.py`) opens the game page and locks tab input to the panel, but it
+never clicks **Play** or creates a run. Test automation may start the browser
+and click **Play** for a validation run, but that automation is not part of the
+production launcher or trainer and is not required at runtime.
 
 For offline validation, see [testing.md](trainer/testing.md).
 

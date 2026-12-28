@@ -1,14 +1,16 @@
-"""Launch the user's installed browser for the trainer test harness.
+"""Launch the user's installed browser for the trainer launcher and tests.
 
-The trainer itself never launches a browser.  This helper exists only for the
-offline Playwright tests in this repository.  On Windows it reads the default
-HTTP handler from the registry and prefers the matching Playwright channel
-(Chrome or Edge).  If that is unavailable it falls back to any installed
-Chrome/Edge channel, then to Playwright's bundled Chromium.
+The production launcher uses the headed game mode (GPU enabled). The offline
+Playwright test harness uses the same channel detection with conservative
+headless flags. On Windows this reads the default HTTP handler from the
+registry and prefers the matching Playwright channel (Chrome or Edge). If that
+is unavailable it falls back to any installed Chrome/Edge channel, then to
+Playwright's bundled Chromium.
 
-Set ``TRAINER_BROWSER=chrome``, ``msedge``, or ``chromium`` to override the
-detection.  The bundled Chromium fallback requires ``playwright install
-chromium``; the channel fallbacks do not download anything.
+Set ``SLITHER_BROWSER`` or ``TRAINER_BROWSER`` to ``chrome``, ``msedge``, or
+``chromium`` to override detection. The bundled Chromium fallback requires
+``python -m playwright install chromium``; channel launches do not download
+anything.
 """
 
 from __future__ import annotations
@@ -18,9 +20,17 @@ import os
 import sys
 
 
+def _browser_override() -> str:
+    for name in ("SLITHER_BROWSER", "TRAINER_BROWSER"):
+        value = os.environ.get(name, "").strip().lower()
+        if value:
+            return value
+    return ""
+
+
 def default_channel() -> str | None:
     """Return the Playwright channel matching the default browser, if known."""
-    override = os.environ.get("TRAINER_BROWSER", "").strip().lower()
+    override = _browser_override()
     if override:
         return None if override in ("chromium", "bundled") else override
 
@@ -54,15 +64,19 @@ def add_browser_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def launch_browser(playwright, headless: bool = True):
+def _launch_args(game_mode: bool) -> list[str]:
+    args = ["--no-sandbox", "--disable-dev-shm-usage", "--mute-audio"]
+    if game_mode:
+        args.extend(["--start-maximized", "--disable-features=Translate"])
+    else:
+        args.append("--disable-gpu")
+    return args
+
+
+def launch_browser(playwright, headless: bool = True, *, game_mode: bool = False):
     """Launch the default browser, falling back to other installed channels."""
-    args = [
-        "--no-sandbox",
-        "--disable-dev-shm-usage",
-        "--disable-gpu",
-        "--mute-audio",
-    ]
-    override = os.environ.get("TRAINER_BROWSER", "").strip().lower()
+    args = _launch_args(game_mode)
+    override = _browser_override()
     if override:
         candidates = [None if override in ("chromium", "bundled") else override]
     else:
@@ -87,8 +101,8 @@ def launch_browser(playwright, headless: bool = True):
 
     detail = "\n".join(failures)
     raise RuntimeError(
-        "Could not launch a browser for the trainer tests.\n"
-        "Install Chrome/Edge, set TRAINER_BROWSER=chrome|msedge, or run:\n"
+        "Could not launch a browser.\n"
+        "Install Chrome/Edge, set SLITHER_BROWSER=chrome|msedge, or run:\n"
         "  python -m playwright install chromium\n\n"
         f"{detail}"
     )

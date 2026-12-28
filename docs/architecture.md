@@ -2,24 +2,34 @@
 
 ## Runtime model
 
-The production trainer is browser-only and takeover-only:
+The production path has two layers: a small Python launcher that opens and
+guards the page, and a browser-only panel that remains the sole interaction
+surface and the only runtime game controller.
 
 ```text
-user opens slither.io
-  -> user starts a run
-  -> user injects trainer.js (DevTools, userscript or bookmarklet)
-  -> panel appears
-  -> "Take over" attaches to the live snake
+python slither_bot.py
+  -> ensure dist/trainer.js is current
+  -> launch installed Chrome/Edge (or bundled Chromium), headed, fresh context
+  -> block social/consent/tracking requests + /social-box
+  -> inject overlays.js (cookie reject-only cleanup + social removal) and
+     dist/trainer.js before page scripts
+  -> open slither.io without clicking Play or starting a run
+  -> lock direct tab input to the trainer panel
+  -> close browser window to exit
+
+panel / takeover:
+  -> "Take over" attaches to a live snake
        reads:  window.slither, window.slithers, window.foods,
                window.grd, window.flux_grd, window.real_flux_grd
        writes: window.xm, window.ym       (steering offsets)
                window.slither.wmd, window.wmd (boost)
-  -> "Release" or death stops control
+  -> "Release" or death stops control; direct page input stays locked
 ```
 
-The trainer never launches a browser, navigates, clicks **Play**, reconnects or
-creates a run. Playwright is used only by the offline test harness. There is no
-production Python driver in this path.
+The trainer bundle never launches a browser, navigates, clicks **Play**,
+reconnects or creates a run. The launcher opens the page but also never clicks
+**Play** or starts a run. The Playwright suites are offline and use local
+fixtures only; they never contact slither.io.
 
 The client derives its target heading from the viewport-centre offsets:
 
@@ -28,8 +38,9 @@ eang = Math.atan2(ym, xm)
 ```
 
 The trainer writes that integer-free absolute vector directly. It does not emit
-synthetic mouse events, and it temporarily shields the game's own mouse/touch
-handlers while takeover is active.
+synthetic mouse events. The permanent panel input shield blocks page input for
+the whole session, while takeover additionally swaps the game's mouse/touch
+handlers.
 
 ## Source layout
 
@@ -37,6 +48,16 @@ handlers while takeover is active.
 source is grouped by concern under `src/trainer/`, and `scripts/build.py`
 concatenates the modules in dependency order into that bundle. The userscript,
 bookmarklet and tests all load the bundle, so there is only one runtime.
+
+The production launcher lives under `src/launcher/` behind the thin root
+`slither_bot.py`:
+
+| Launcher module | Role |
+| --- | --- |
+| `app.py` | Ensure the bundle, launch the browser, install guards, open the page and wait for close |
+| `browser.py` | Detect/launch installed Chrome or Edge, fall back to bundled Chromium; shared with tests |
+| `guard.py` | Block social/consent/tracking URLs and `/social-box`; inject overlay and trainer scripts before page scripts |
+| `overlays.js` | Inject hiding CSS, click reject-only cookie controls, hide consent dialogs, remove Like/Follow/social widgets in all frames |
 
 | Module | Role |
 | --- | --- |
@@ -48,7 +69,7 @@ bookmarklet and tests all load the bundle, so there is only one runtime.
 | `strategy/30-planner.js` | rollout scoring, hunt maneuvers, food lanes, boost gates |
 | `interface/40-control.js` | steering writes, release, snapshots, control tick |
 | `interface/50-panel.js` | shadow-DOM controls, radar, status, map readout |
-| `interface/60-input.js` | input shielding, takeover/release, auto-arm, hotkeys |
+| `interface/60-input.js` | permanent page-input lock, takeover/release, auto-arm, hotkeys |
 | `runtime/70-main.js` | animation loop, session lifecycle, public API, boot |
 
 ```bash
@@ -179,16 +200,38 @@ change still starts a fresh grid. The map is built only from state the client
 already received; it does not reveal hidden snakes or food and does not query
 the server.
 
-## Takeover and input
+## Launcher guards and input
 
-- The panel lives in a shadow root, so game CSS cannot reach it.
-- While active, the trainer writes `xm`/`ym`, sets boost on the snake and legacy
-  global, and temporarily replaces the game's mouse/touch handlers.
-- Outside-panel game input is blocked while takeover is active.
-- Release restores the original handlers and clears legacy keyboard flags.
+- `src/launcher/app.py` ensures `dist/trainer.js` is current, then opens a
+  fresh, non-persistent browser context headed by default. The ephemeral context
+  avoids stale cookies/consent state between sessions.
+- `guard.py` aborts known social/like and consent/tracking hosts plus the
+  slither.io/slither.com `/social-box` path, then registers `overlays.js` and
+  the trainer bundle as document-start init scripts.
+- `overlays.js` runs in every frame. It injects hiding CSS for cookie/consent
+  and social selectors, clicks only reject/decline/necessary/continue-without-
+  accepting buttons (never Accept), closes consent dialogs, hides dialog-role
+  consent containers and removes Facebook Like, Twitter Follow and social-box
+  nodes. A MutationObserver handles dynamically inserted widgets.
+- The trainer boots only when `window.top === window`; iframes and ad/social
+  frames do not mount a second panel.
+- The panel lives in a shadow root, so game CSS cannot reach it. A permanent
+  CSS rule sets `pointer-events: none` on page content outside
+  `#slither-trainer-host`, while the panel's own controls keep
+  `pointer-events: auto`.
+- A capture-phase shield on `window` blocks page mouse, pointer, touch, click,
+  wheel, drag, context-menu, selection, clipboard, input/IME and focus events
+  outside the panel. Panel-targeted events are allowed and stopped at the host.
+  Hotkeys (`Alt+B`, `Alt+T`, `Alt+Shift+X`) are handled inside the shield before
+  page scripts see the keydown.
+- While takeover is active, the trainer writes `xm`/`ym`, sets boost on the
+  snake and legacy global, and temporarily replaces the game's mouse/touch
+  handlers.
+- Release restores the original game handlers and clears boost/legacy flags,
+  but the permanent shield and CSS lock keep direct tab input blocked.
 - Death stops control, cancels boost, optionally stays armed, and never clicks
-  **Play Again**. A new run started by the user is taken over only when
-  auto-arm is enabled.
+  **Play Again**. A live run is taken over only when auto-arm is enabled and the
+  run already exists; the trainer never creates it.
 
 ## Client-state surface
 
@@ -220,14 +263,16 @@ writes game fields or sends packets. See [`client-probe.md`](client-probe.md).
 
 ## Tests
 
-The offline suite is test-only and never contacts slither.io:
+The offline suites use local fixtures and never contact slither.io:
 
 ```text
 python scripts/run_tests.py
 ```
 
-It covers 31 closed-loop modes, 31 takeover/input checks, 42 hunt/radar/UI
-checks, and a 5-enemy FPS benchmark. See
+They cover 31 closed-loop modes, 35 takeover/input-lock checks, 42
+hunt/radar/UI checks, 14 launcher/guard/input-lock checks, and a 5-enemy FPS
+benchmark. The launcher itself opens the live site as the product; the tests
+exercise the same guard function against a local fixture. See
 [`trainer/testing.md`](trainer/testing.md) and
 [`trainer/modules.md`](trainer/modules.md).
 

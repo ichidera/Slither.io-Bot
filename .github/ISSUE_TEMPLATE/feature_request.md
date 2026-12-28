@@ -24,9 +24,10 @@ context if the idea came from a live death.
 ## Proposed behavior
 
 Describe the change. Keep the safety invariants explicit: what must the trainer
-never do while executing this feature? The production trainer must remain
-takeover-only and must never start, navigate, click **Play**, reconnect or write
-another player's state.
+never do while executing this feature? The trainer bundle must remain
+takeover-only and never launch, navigate, click **Play**, reconnect or write
+another player's state. The launcher may open the page and guards, but must
+never click **Play**, start a run or reconnect.
 
 ## Evidence (if available)
 

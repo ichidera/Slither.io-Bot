@@ -1,19 +1,22 @@
 # Trainer tests
 
 Offline Playwright tests for the generated `dist/trainer.js` bundle (built by
-`scripts/build.py` from `src/trainer/`). The trainer itself never launches or
-controls a browser; only this test harness does. The test pages are local
-files, so the closed-loop suite does not connect to slither.io.
+`scripts/build.py` from `src/trainer/`), the launcher guard layers in
+`src/launcher/`, and the shared browser launcher. The trainer bundle itself
+never launches or controls a browser; the production launcher and this test
+harness do. All test pages are local fixtures, so the suites never connect to
+slither.io.
 
-The harness prefers the browser that owns the default HTTP handler on Windows:
-`ChromeHTML` uses Playwright's installed Chrome channel, and `MSEdgeHTM` uses
-Edge. It falls back to the other installed channel, then to bundled Chromium.
-Override detection with `TRAINER_BROWSER=chrome`, `msedge`, or `chromium`.
+The shared helper in `src/launcher/browser.py` prefers the browser that owns
+the default HTTP handler on Windows: `ChromeHTML` uses Playwright's installed
+Chrome channel, and `MSEdgeHTM` uses Edge. It falls back to the other installed
+channel, then to bundled Chromium. Override detection with `SLITHER_BROWSER` or
+`TRAINER_BROWSER` set to `chrome`, `msedge`, or `chromium`.
 
 ## Setup
 
 ```bash
-python -m pip install -r tests/trainer/requirements.txt
+python -m pip install -r requirements.txt
 python scripts/build.py
 ```
 
@@ -51,11 +54,14 @@ machine.
 # 31 closed-loop collision, wall, hunting, peer/equal, tail-bait, map, body, feast and radar scenarios
 python tests/trainer/suites/test_modes.py
 
-# 31 takeover, release, transient reconnect, death-handling and input-shield checks
+# 35 takeover, release, transient reconnect, death-handling and permanent input-lock checks
 python tests/trainer/suites/test_takeover.py
 
 # 42 hunt, corpse-feast, radar, map/Explore and panel-control checks
 python tests/trainer/suites/test_hunt_radar.py
+
+# 14 launcher guard checks: URL blocking, no auto-Play, cookie/social cleanup and input lock
+python tests/trainer/suites/test_launcher.py
 
 # planner FPS with a synthetic crowd
 python tests/trainer/suites/bench.py
@@ -68,7 +74,16 @@ Useful options:
 python tests/trainer/suites/test_modes.py --seconds 5
 python tests/trainer/suites/test_modes.py --modes body_far_head,body_target_last
 python tests/trainer/suites/test_takeover.py --headed
+python tests/trainer/suites/test_launcher.py --headed
 ```
+
+`test_launcher.py` runs `install_guard()` against
+`tests/trainer/fixtures/guard.html`, checking that the trainer is injected, no
+Play button is clicked, the cookie prompt is rejected (never accepted), static
+and dynamically added Like/social widgets are removed, page pointer/keyboard
+input is locked, and panel controls still receive pointer input. The takeover
+suite also checks that dragging the panel header works without leaking pointer
+events to page listeners.
 
 ## Body regression scenarios
 
@@ -123,8 +138,9 @@ and Edge channels:
 
 ```text
 test_modes.py       31/31 modes passed (Chrome and Edge)
-test_takeover.py    31/31 checks passed (Chrome and Edge)
+test_takeover.py    35/35 checks passed (Chrome and Edge)
 test_hunt_radar.py  42/42 checks passed (Chrome and Edge)
+test_launcher.py    14/14 checks passed (Chrome and Edge)
 bench.py             60 fps, 5 enemies x 120 points (Chrome and Edge)
 ```
 

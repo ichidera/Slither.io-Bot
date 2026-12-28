@@ -12,19 +12,48 @@ definitions.
 
 ## [Unreleased]
 
+### Added
+
+- **Desktop launcher:** `python slither_bot.py` (thin entry point for
+  `src/launcher/`) opens `https://slither.io` in a fresh ephemeral browser
+  context using the installed Chrome/Edge channel or bundled Chromium. It never
+  clicks **Play** or starts a run. `src/launcher/browser.py` now owns the shared
+  browser detection used by both the launcher and offline tests.
+- **Overlay/social guards:** the launcher blocks known social/like and
+  consent/tracking hosts plus the slither.io/slither.com `/social-box`, injects
+  `src/launcher/overlays.js` before page scripts, clicks only reject/decline/
+  necessary-cookie controls or closes consent dialogs (never Accept), hides
+  consent dialogs, and removes Facebook Like, Twitter Follow and social-box
+  widgets in every frame.
+- **Locked game tab:** the trainer permanently shields direct page input outside
+  the panel for the whole session with capture-phase mouse/pointer/touch/click/
+  wheel/drag/keyboard/IME/focus guards plus CSS `pointer-events: none` on page
+  content. Panel controls stay usable, hotkeys are handled before page scripts,
+  **Release** restores saved game handlers but keeps the lock, and the trainer
+  boots only in the top-level frame.
+- **Tests:** `tests/trainer/fixtures/guard.html` and
+  `tests/trainer/suites/test_launcher.py` cover URL classification, no
+  auto-Play, reject-only cookie cleanup, dynamic social removal, input locking
+  and panel interaction offline. Root `requirements.txt` supplies Playwright.
+
 ### Changed
 
 - **Repository layout:** source now lives under `src/trainer/` grouped by
   concern (core, world, strategy, interface, runtime, loaders), tests under
   `tests/trainer/` (fixtures, helpers, suites), screenshots under
   `assets/screenshots/` by game/version/run, and detailed docs under `docs/`.
-  Development scripts live under `scripts/`.
+  Development scripts live under `scripts/`; the launcher lives under
+  `src/launcher/` behind `slither_bot.py`.
 - **Generated bundle:** `dist/trainer.js` is now generated output and is
   gitignored. Build it with `python scripts/build.py`; the userscript and
   bookmarklet load the published copy from the `dist` branch produced by
   `.github/workflows/publish-trainer.yml`. CI verifies the build and syntax.
 - **Read-only probe:** moved to `src/probe/state_probe.js`; its behavior is
   unchanged.
+- **Takeover checks:** expanded from `31` to `35` for permanent page keyboard/
+  Play locking, panel pointer usability and panel dragging without page event
+  leakage; panel status/notes no longer ask the user to start a run directly in
+  the locked tab.
 
 ---
 
