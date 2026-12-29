@@ -86,7 +86,7 @@ python -m playwright install chromium
    TRAINER_BROWSER=msedge python scripts/run_tests.py
    ```
 
-   Expected counts are `31/31` modes, `35/35` takeover checks, `42/42`
+   Expected counts are `31/31` modes, `35/35` takeover checks, `41/41`
    hunt/radar/map/UI checks, `14/14` launcher guard checks and `73/73` panel
    start/responsive/mobile checks per browser. The benchmark is informational.
 5. **Run a live check** when the change affects behaviour rather than only UI or
@@ -180,7 +180,9 @@ launcher.
 - Keep the planner deterministic given the same snapshot and settings; avoid
   hidden state that makes tests depend on wall-clock randomness.
 - Keep tunables in `src/trainer/core/00-foundation.js` and name them for their
-  unit and role.
+  unit and role. The panel exposes only the Radar on/off toggle; planner policy
+  is fixed in `TUNE` (always hunt, always auto-arm, path-gated boosts) rather
+  than user sliders.
 - Comments should explain *why* a threshold exists, especially when it protects
   a previous live failure.
 
@@ -219,8 +221,8 @@ absolute paths in tracked files. Use relative repository paths.
       `--check` passes.
 - [ ] `node --check dist/trainer.js` passes.
 - [ ] Generated `dist/trainer.js` remains untracked and gitignored.
-- [ ] Full Chrome suite passes (`31/31`, `35/35`, `42/42`, `14/14`, `73/73`).
-- [ ] Full Edge suite passes (`31/31`, `35/35`, `42/42`, `14/14`, `73/73`).
+- [ ] Full Chrome suite passes (`31/31`, `35/35`, `41/41`, `14/14`, `73/73`).
+- [ ] Full Edge suite passes (`31/31`, `35/35`, `41/41`, `14/14`, `73/73`).
 - [ ] New behaviour has a focused failing-before/passing-after test.
 - [ ] The launcher never clicks **Play**, starts/reconnects a run, or sends
       socket actions; the trainer starts only from the explicit panel press and

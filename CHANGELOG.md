@@ -10,10 +10,16 @@ definitions.
 
 ---
 
-## [Unreleased]
+## [v0.5.0] - 2026-12-29
 
 ### Added
 
+- **Fixed-policy trainer panel:** the panel now exposes a single tuning option,
+  a **Radar** on/off checkbox. Hiding the radar hides its canvas/label and skips
+  radar drawing while the planner keeps watching the full fixed `2,400`-unit
+  range. Always-hunt, always-re-arm-after-death, map-frontier and path-gated
+  boost behavior are built in. Persisted settings are reduced to `radar`,
+  `nickname` and panel position.
 - **Desktop launcher:** `python slither_bot.py` (thin entry point for
   `src/launcher/`) opens `https://slither.io` in a fresh ephemeral browser
   context using the installed Chrome/Edge channel or bundled Chromium. It never
@@ -72,9 +78,23 @@ definitions.
   the locked tab. The panel now starts and replays only from its explicit
   **Start run / Play again** control.
 - **Full suite coverage:** `31/31` closed-loop modes, `35/35` takeover checks,
-  `42/42` hunt/radar/UI checks, `14/14` launcher checks and `73/73` panel
+  `41/41` hunt/radar/UI checks, `14/14` launcher checks and `73/73` panel
   start/responsive/mobile checks in both installed Chrome and Edge, plus the
   60 fps benchmark.
+- **Simpler planner surface:** `TUNE` now owns the fixed policy values
+  (`SAFETY: 18`, `FOOD_PULL: 1.15`, `EXPLORE: 0.6`, `AGGRESSION: 1.2`), the
+  hunt target selector no longer checks a hunt setting, boost gates no longer
+  check a boost-permission setting, and auto-arm is always enabled on session
+  end. Default behavior is numerically unchanged, so all `31` closed-loop modes
+  still pass.
+- **Version:** `0.5.0` in the trainer and userscript loader.
+
+### Removed
+
+- **Panel tuning controls:** removed the Safety, Food pull, Explore, Aggro and
+  Radar range sliders, plus the Re-arm after death, Hunt snakes and Allow gated
+  boost checkboxes. The trainer always hunts, always re-arms after a death and
+  only boosts when the planned line is clear.
 
 ---
 

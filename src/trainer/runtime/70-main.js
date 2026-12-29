@@ -39,7 +39,7 @@
       if (!state.missingSince) state.missingSince = now;
       var sessionGone = now - state.missingSince >= TUNE.SESSION_GRACE_MS;
       if (state.takeover && sessionGone) {
-        stopTakeover(state.settings.autoArm, 'session ended');
+        stopTakeover(true, 'session ended');
       }
       if (state.sessionId !== null && (!state.takeover || sessionGone)) {
         state.sessionId = null;

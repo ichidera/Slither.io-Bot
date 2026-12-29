@@ -36,8 +36,22 @@ production launcher lives in `src/launcher/` behind `slither_bot.py`; Python
 and Playwright are used by that launcher and by the offline test harness, not
 as a headless gameplay driver.
 
-### What is new in the launcher foundation (Unreleased)
+### What is new in v0.5.0
 
+- **Fixed-policy panel:** the only tuning option is a **Radar** on/off
+  checkbox. The sliders and checkboxes for Safety, Food pull, Explore, Aggro,
+  Radar range, Re-arm after death, Hunt snakes and Allow gated boost were
+  removed.
+- **Always-on behavior:** the trainer always hunts, always re-arms after a
+  death (the next run still requires an explicit **Start run / Play again**
+  click), always farms and explores with fixed weights, and boosts
+  automatically only when the planned line is clear. Default behavior is
+  numerically unchanged from v0.4.0.
+- **Radar toggle:** hiding the radar hides its canvas and label and skips radar
+  drawing; the planner still watches the full fixed `2,400`-unit range. The
+  toggle state is persisted.
+- **Persisted settings:** only the radar toggle, nickname and panel position are
+  stored.
 - **Locked launcher:** `python slither_bot.py` ensures the trainer bundle is
   current, launches the installed Chrome/Edge channel (or bundled Chromium) in
   a fresh headed ephemeral context, and opens <https://slither.io> without
@@ -83,7 +97,8 @@ as a headless gameplay driver.
   common live shape was ignored.
 - **Map exploration:** a coarse visited grid and a low-coverage frontier now
   give the planner a calm-area sweep target. Coverage and frontier distance are
-  shown above the radar. The **Explore** slider controls the vote.
+  shown above the radar. The v0.4.0 **Explore** slider controlled the vote; in
+  v0.5.0 the vote is fixed in `TUNE.EXPLORE`.
 - **Better feeding:** food lanes are wider, tight pellet streams are weighted by
   local density instead of distance alone, and the default food pull is `1.15`.
   Food attraction is cut to `8%` while a hunt is live so a farm cannot pull the
@@ -126,6 +141,8 @@ as a headless gameplay driver.
   trainer holds its line instead of cutting its own body out of the way.
 
 ### Earlier features
+
+Some earlier panel controls listed below were removed in v0.5.0.
 
 - Threat range expanded from `1,200` to `2,400` units, with time-to-collision,
   closest-approach, crowd, wall and faster-chaser detection.
@@ -228,15 +245,8 @@ page scripts receive them.
 | **Start run / Play again** | Explicitly invokes the game's own start callback. Hidden while a snake is live; disabled while pending or if the page start control is unavailable. Never triggers on launch, death or a timer. |
 | **Take over** | Starts steering the live snake. If no snake is live, it arms and waits for a live run. |
 | **Release** | Stops steering and restores the game's own mouse/touch handlers. Page input stays locked to the panel. |
-| **Re-arm after death** | When checked, a death stops control but leaves the trainer armed. When a live snake appears, it takes over automatically. The trainer never creates that run; it still requires an explicit **Start run / Play again** click. |
-| **Hunt snakes** | Enables target selection. Peer-sized prey is eligible when it is slower or crossing; a longer snake is still rejected. |
-| **Safety** | Extra clearance in world units added to every obstacle. Higher is more cautious. |
-| **Food pull** | How strongly the planner is attracted to pellets. `0` disables farming; `2` is aggressive. Food pull is reduced to `8%` while a hunt target is locked. |
-| **Explore** | `0` disables map-frontier steering; `1` sweeps unexplored ground aggressively when the local farm is thin and no hunt/feast is active. |
-| **Aggro** | `0` disables hunting. Higher values allow a longer target range and, above `1.5`, one extra nearby head. |
-| **Radar range** | Rendered radar radius from `800` to `2,400` world units. The planner itself always watches up to `2,400`. |
-| **Allow gated boost** | Allows short boost bursts for a close escape or a gated cut-off on a smaller target. It never boosts just to chase food. |
-| **Radar** | Local view: pink = enemy heads, orange = enemy body points, red/pink target = locked prey, green = food, amber = corpse/feast food, teal = your body and planned path. |
+| **Radar** | Shows or hides the local `2,400`-unit radar view. Hiding it hides the radar canvas and label and skips radar drawing; the planner still watches the full fixed range. The setting is persisted. |
+| **Radar view** | Local view: pink = enemy heads, orange = enemy body points, red/pink target = locked prey, green = food, amber = corpse/feast food, teal = your body and planned path. |
 | **Map line** | Coverage percentage, visited grid cells and distance to the current exploration frontier. |
 | **Header drag** | Move the panel. The position is saved for the next injection. |
 | **Minimize / hide** | Collapse the panel to its header, or hide it to the round **T** button (`Alt+B` restores it). |
@@ -252,11 +262,17 @@ page scripts receive them.
 The hotkeys work while the panel is hidden and are intercepted before page
 script input; all other keyboard input outside panel controls is blocked.
 
+The trainer always re-arms after death; the next run still requires an explicit
+**Start run / Play again** click. Hunting, feeding, map exploration, safety
+clearance and path-gated boosts are fixed policy rather than panel controls. To
+change the fixed policy for development, edit the `TUNE` constants in
+`src/trainer/core/00-foundation.js`.
+
 ### Mobile and narrow screens
 
 On phones and narrow or short windows the panel uses safe-area margins, a
-scrollable body, 44 px action buttons, 40 px header icons, 42 px slider rows and
-larger checkboxes. Landscape screens with limited height compact the radar to
+scrollable body, 44 px action buttons, 40 px header icons, 40 px checkbox rows
+and 18 px checkboxes. Landscape screens with limited height compact the radar to
 140 px and hide the keyboard hint so the start/action controls stay near the
 top. Slither.io's mobile page uses `initial-scale=0.7`; the panel host
 compensates for that zoom with a CSS zoom factor so its physical touch sizes and
@@ -328,7 +344,7 @@ but boots only in the top-level window.
 | Live snake, trainer idle | Shows stats; radar updates; Start run is hidden; no steering |
 | Take over clicked while live | Control starts immediately |
 | Take over clicked while not live | Arms; control starts when a live snake appears |
-| Snake dies while controlling | Control stops and the death screen stays up. With **Re-arm after death** on, it waits armed for an explicitly started next run. It never restarts on its own. |
+| Snake dies while controlling | Control stops and the death screen stays up. The trainer stays armed and waits for an explicitly started next run. It never restarts on its own. |
 | Play again clicked | Explicitly invokes the game's start callback for a new run; duplicate clicks while pending are ignored |
 | Release clicked / hotkey | Control stops, saved handlers restore, trainer disarms; page input stays locked to the panel |
 
@@ -348,7 +364,7 @@ body budget, the locked target's body is always planned against first; other
 bodies follow nearest-first. This matters in a crowd, where a long tail or a
 different snake could otherwise consume every available body point.
 
-When hunting is enabled, a target must pass all of these gates:
+Hunting is always enabled. A target must pass all of these gates:
 
 - It is no longer than you: peer prey up to `100%` of your length is eligible,
   but only when it is slower or crossing. The trainer never deliberately hunts a
@@ -434,8 +450,11 @@ The trainer uses a compact live-state planner. It reads the game's own state
 
 The planner is deliberately conservative about body clearance. It is intended
 for experimenting with a live session, not for unattended leaderboard farming.
-Raise **Safety** if it feels reckless, lower **Aggro** to reduce hunting, or
-turn **Hunt snakes** off entirely.
+The policy is fixed: safety clearance `18`, food pull `1.15`, map-frontier vote
+`0.6`, aggression `1.2`, always hunting, always re-arming after death and
+path-gated boosts. The only panel tuning option is the Radar display toggle.
+Adjust `TUNE` in `src/trainer/core/00-foundation.js` only when developing a
+policy change.
 
 ### Live validation
 
@@ -496,7 +515,8 @@ python tests/trainer/suites/bench.py --enemies 24 --segments 140
 
 The launcher suite checks URL blocking, reject-only cookie cleanup, social
 widget removal, no automatic Play click, permanent tab-input lock and working
-panel controls. Takeover now expects 35 checks; the launcher suite has 14.
+panel controls. Takeover expects 35 checks, the hunt/radar/UI suite 41, the
+launcher suite 14 and the panel/responsive suite 73.
 
 The `31`-scenario closed-loop suite includes `body_far_head`,
 `body_far_moving`, `body_target_last` and `body_many` for the body fix,

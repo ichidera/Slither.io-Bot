@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         Slither.io Trainer Panel
 // @namespace    https://github.com/ichidera/Slither.io-Bot
-// @version      0.4.0
-// @description  Injects a panel with radar, threat-aware steering, peer hunting, map exploration and corpse feasts. Starts or replays a run only when you press its explicit Start run / Play again button.
+// @version      0.5.0
+// @description  Injects a panel with a radar toggle and a fixed survival-first planner that always hunts, feeds and boosts. Starts or replays a run only when you press its explicit Start run / Play again button.
 // @author       ichidera
 // @license      MIT
 // @match        *://slither.io/*
 // @run-at       document-idle
 // @grant        none
-// @require      https://cdn.jsdelivr.net/gh/ichidera/Slither.io-Bot@dist/trainer.js?v=0.4.0
+// @require      https://cdn.jsdelivr.net/gh/ichidera/Slither.io-Bot@dist/trainer.js?v=0.5.0
 // @downloadURL  https://raw.githubusercontent.com/ichidera/Slither.io-Bot/main/src/trainer/loaders/trainer.user.js
 // @updateURL    https://raw.githubusercontent.com/ichidera/Slither.io-Bot/main/src/trainer/loaders/trainer.user.js
 // ==/UserScript==

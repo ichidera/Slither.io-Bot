@@ -59,12 +59,8 @@ def sample(page):
             threats: t.threats,
             clearance: t.clearance,
             danger: t.danger,
-            range: t.settings.radarRange,
-            hunt: t.settings.hunt,
-            aggression: t.settings.aggression,
-            safety: t.settings.safety,
-            explore: t.settings.explore,
-            boostEscape: t.settings.boostEscape,
+            range: t.snapshot ? t.snapshot.range : null,
+            radar: t.settings.radar,
             snapshot: !!t.snapshot,
             snapRange: t.snapshot ? t.snapshot.range : null,
             snapHeads: t.snapshot ? t.snapshot.heads.length : 0,
@@ -159,8 +155,8 @@ def main():
         check("feast no errors", not errors, str(errors))
         page.close()
 
-        # Radar must detect a snake beyond the default 2,000 unit view and
-        # the slider must resize the rendered range.
+        # Radar must detect a snake beyond the default 2,000 unit view. The
+        # range is fixed at 2,400 and the only panel option is radar on/off.
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -170,38 +166,12 @@ def main():
         s = sample(page)
         check("radar detects far snake", s["threats"] >= 1 and s["snapHeads"] >= 1,
               f'threats={s["threats"]} heads={s["snapHeads"]}')
-        check("radar default range", s["range"] == 2400 and s["snapRange"] == 2400,
+        check("radar fixed range", s["range"] == 2400 and s["snapRange"] == 2400,
               f'range={s["range"]} snap={s["snapRange"]}')
-        page.evaluate(
-            """() => {
-              const root = document.getElementById('slither-trainer-host').shadowRoot;
-              const el = root.getElementById('radarRange');
-              el.value = '2000';
-              el.dispatchEvent(new Event('input', {bubbles: true}));
-              el.dispatchEvent(new Event('change', {bubbles: true}));
-            }"""
-        )
-        page.wait_for_timeout(250)
-        s = sample(page)
-        check("radar slider shrink", s["range"] == 2000 and s["snapRange"] == 2000,
-              f'range={s["range"]} snap={s["snapRange"]}')
-        page.evaluate(
-            """() => {
-              const root = document.getElementById('slither-trainer-host').shadowRoot;
-              const el = root.getElementById('radarRange');
-              el.value = '2400';
-              el.dispatchEvent(new Event('input', {bubbles: true}));
-              el.dispatchEvent(new Event('change', {bubbles: true}));
-            }"""
-        )
-        page.wait_for_timeout(250)
-        s = sample(page)
         label = page.evaluate(
             "() => document.getElementById('slither-trainer-host').shadowRoot.getElementById('radarlabel').textContent"
         )
-        check("radar slider max", s["range"] == 2400 and s["snapRange"] == 2400,
-              f'range={s["range"]} snap={s["snapRange"]}')
-        check("radar label updates", "2,400" in label, label)
+        check("radar label", "2,400" in label, label)
         canvas_ok = page.evaluate(
             """() => {
               const c = document.getElementById('slither-trainer-host').shadowRoot.getElementById('radar');
@@ -215,10 +185,41 @@ def main():
             }"""
         )
         check("radar draws", canvas_ok > 500, str(canvas_ok))
+        toggle = page.evaluate(
+            """() => {
+              const root = document.getElementById('slither-trainer-host').shadowRoot;
+              const el = root.getElementById('radarToggle');
+              const wrap = root.getElementById('radarwrap');
+              const before = {checked: el.checked, hidden: wrap.hidden,
+                              setting: window.__slitherTrainer.settings.radar};
+              el.checked = false;
+              el.dispatchEvent(new Event('change', {bubbles: true}));
+              const off = {checked: el.checked, hidden: wrap.hidden,
+                           setting: window.__slitherTrainer.settings.radar};
+              el.checked = true;
+              el.dispatchEvent(new Event('change', {bubbles: true}));
+              const on = {checked: el.checked, hidden: wrap.hidden,
+                          setting: window.__slitherTrainer.settings.radar};
+              return {before, off, on};
+            }"""
+        )
+        check("radar toggle default on",
+              toggle["before"]["checked"] and not toggle["before"]["hidden"]
+              and toggle["before"]["setting"] is True,
+              json.dumps(toggle["before"]))
+        check("radar toggle off",
+              not toggle["off"]["checked"] and toggle["off"]["hidden"]
+              and toggle["off"]["setting"] is False,
+              json.dumps(toggle["off"]))
+        check("radar toggle back on",
+              toggle["on"]["checked"] and not toggle["on"]["hidden"]
+              and toggle["on"]["setting"] is True,
+              json.dumps(toggle["on"]))
         check("radar no errors", not errors, str(errors))
         page.close()
 
-        # UI controls: hunt toggle, aggression, safety, boost, minimize/hide.
+        # UI controls: only the radar toggle remains; the old tuning metrics
+        # and boost permission are gone. Minimize/hide still work.
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -229,51 +230,33 @@ def main():
             "() => document.getElementById('slither-trainer-host').shadowRoot.getElementById('takeBtn').click()"
         )
         page.wait_for_timeout(400)
-        page.evaluate(
+        controls = page.evaluate(
             """() => {
               const root = document.getElementById('slither-trainer-host').shadowRoot;
-              const hunt = root.getElementById('hunt');
-              hunt.checked = false;
-              hunt.dispatchEvent(new Event('change', {bubbles: true}));
-              const ag = root.getElementById('aggression');
-              ag.value = '2';
-              ag.dispatchEvent(new Event('input', {bubbles: true}));
-              ag.dispatchEvent(new Event('change', {bubbles: true}));
-              const sf = root.getElementById('safety');
-              sf.value = '30';
-              sf.dispatchEvent(new Event('input', {bubbles: true}));
-              sf.dispatchEvent(new Event('change', {bubbles: true}));
-              const ex = root.getElementById('explore');
-              ex.value = '1';
-              ex.dispatchEvent(new Event('input', {bubbles: true}));
-              ex.dispatchEvent(new Event('change', {bubbles: true}));
-              const be = root.getElementById('boostEscape');
-              be.checked = false;
-              be.dispatchEvent(new Event('change', {bubbles: true}));
-            }"""
-        )
-        page.wait_for_timeout(300)
-        s = sample(page)
-        outs = page.evaluate(
-            """() => {
-              const root = document.getElementById('slither-trainer-host').shadowRoot;
+              const removed = ['autoArm', 'hunt', 'safety', 'foodPull', 'explore',
+                'aggression', 'boostEscape', 'radarRange'];
+              const missing = removed.filter((id) => !!root.getElementById(id));
+              const body = root.getElementById('body');
               return {
-                ag: root.getElementById('aggressionOut').textContent,
-                sf: root.getElementById('safetyOut').textContent,
-                ex: root.getElementById('exploreOut').textContent,
-                map: root.getElementById('mapline').textContent,
-                hunt: root.getElementById('hunt').checked,
-                boost: root.getElementById('boostEscape').checked
+                missingRemoved: missing,
+                ranges: body.querySelectorAll('input[type=range]').length,
+                checks: Array.from(body.querySelectorAll('input[type=checkbox]'))
+                  .map((el) => el.id),
+                settingsKeys: Object.keys(window.__slitherTrainer.settings).sort(),
+                map: root.getElementById('mapline').textContent
               };
             }"""
         )
-        check("ui hunt off", s["hunt"] is False and outs["hunt"] is False, json.dumps(s))
-        check("ui aggression", s["aggression"] == 2 and outs["ag"] == "2.0", json.dumps(outs))
-        check("ui safety", s["safety"] == 30 and outs["sf"] == "30", json.dumps(outs))
-        check("ui explore", s["explore"] == 1 and outs["ex"] == "1.0", json.dumps(outs))
-        check("ui map line", outs["map"].startswith("Map ") and "%" in outs["map"],
-              outs["map"])
-        check("ui boost off", s["boostEscape"] is False and outs["boost"] is False, json.dumps(outs))
+        check("ui old metrics removed", not controls["missingRemoved"],
+              json.dumps(controls["missingRemoved"]))
+        check("ui only radar option",
+              controls["ranges"] == 0 and controls["checks"] == ["radarToggle"],
+              json.dumps(controls["checks"]))
+        check("ui settings minimal",
+              controls["settingsKeys"] == ["nickname", "radar", "x", "y"],
+              json.dumps(controls["settingsKeys"]))
+        check("ui map line", controls["map"].startswith("Map ") and "%" in controls["map"],
+              controls["map"])
 
         map_before = page.evaluate(
             """() => ({

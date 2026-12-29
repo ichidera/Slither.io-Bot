@@ -119,10 +119,16 @@ keep clearance and wall margins; they do not bypass the safety checks.
 
 ## Key tunables
 
-Defined in the tunables block in `src/trainer/core/00-foundation.js`.
+Defined in the tunables block in `src/trainer/core/00-foundation.js`. The
+planner policy constants (`SAFETY`, `FOOD_PULL`, `EXPLORE`, `AGGRESSION`) are
+fixed built-in values; the panel exposes only a Radar on/off display toggle.
 
 | Constant | Default | Meaning |
 | --- | ---: | --- |
+| `SAFETY` | `18` | Fixed obstacle clearance margin (world units) |
+| `FOOD_PULL` | `1.15` | Fixed pellet attraction strength |
+| `EXPLORE` | `0.6` | Fixed map-frontier vote when calm |
+| `AGGRESSION` | `1.2` | Fixed hunt range/commitment scaling |
 | `HORIZON` | `1.4 s` | Rollout lookahead |
 | `STEPS` | `15` | Rollout samples |
 | `CONTROL_LAG` | `0.24 s` | Steering/server delay before a turn applies |
@@ -161,13 +167,16 @@ Defined in the tunables block in `src/trainer/core/00-foundation.js`.
 - Large pellets and corpse-cluster pellets are weighted super-linearly.
 - A visible kill or a dense big-pellet cluster creates a timed feast site for
   up to `12 s`.
-- Food pull defaults to `1.15`; while a hunt is live it is cut to `8%` so a
-  pellet ring cannot pull the snake off a committed kill.
+- Food pull is fixed at `TUNE.FOOD_PULL` (`1.15`); while a hunt is live it is
+  cut to `8%` so a pellet ring cannot pull the snake off a committed kill.
 - When there is no active hunt and the previous rollout had less than `30` units
   of clearance, a `900 ms` body-caution state reduces food/farm attraction so
   the next frame does not steer back into the same scrape.
 
 ## Hunting
+
+Hunting is always enabled; there is no hunt toggle or aggression control.
+Boost gates are automatic and still require path clearance and wall margin.
 
 - Deliberate hunts reject snakes longer than the player.
 - Peer prey up to `100%` of the player's length is eligible when it is slower or
@@ -197,8 +206,8 @@ The map layer marks the sampled trail on a coarse grid inside the arena wall
 - the current frontier target and distance.
 
 The frontier vote is active only when no hunt or feast is running, the trainer
-is not escaping, danger is calm, and the nearby food field is thin. The
-**Explore** slider scales that vote. The visited grid is keyed to the actual
+is not escaping, danger is calm, and the nearby food field is thin. The fixed
+`TUNE.EXPLORE` value (`0.6`) scales that vote. The visited grid is keyed to the actual
 arena geometry used to build it, with a `650`-unit tolerance; this absorbs live
 `flux_grd` jitter without resetting coverage on every update. A real arena
 change still starts a fresh grid. The map is built only from state the client
@@ -239,9 +248,9 @@ the server.
   nickname, calls `window.play_btn.elem.onclick` directly, and disables itself
   while pending to prevent duplicate starts. Nothing starts on launch, death or
   a timer.
-- Death stops control, cancels boost, and optionally stays armed. **Play again**
-  remains untouched until the user presses it. A live run is taken over only
-  when auto-arm is enabled and the run already exists.
+- Death stops control, cancels boost, and always stays armed. **Play again**
+  remains untouched until the user presses it. A live run is taken over when it
+  already exists; the trainer never creates that run itself.
 - On mobile and narrow/short viewports the panel uses safe-area margins, a
   scrollable body, 44 px buttons, 40 px header icons, compact landscape radar,
   and host-level zoom compensation for slither.io's `initial-scale=0.7` page
@@ -272,8 +281,9 @@ writes game fields or sends packets. See [`client-probe.md`](client-probe.md).
 - Local radar: enemy heads, enemy body points, target, food/corpse food, self
   body and planned path.
 - Controls: optional nickname, **Start run / Play again**, takeover/release,
-  auto-arm, hunt toggle, safety, food pull, explore, aggression, radar range,
-  boost permission, minimize/hide.
+  a **Radar** on/off toggle and minimize/hide. Hunting, feeding, exploration,
+  safety clearance, auto-arm and path-gated boosts are fixed policy with no
+  user sliders or checkboxes.
 - Responsive layout: safe-area margins, scrollable body, 44 px touch buttons,
   40 px header icons, compact short-screen radar, and mobile page-scale
   compensation on the host.
@@ -287,7 +297,7 @@ The offline suites use local fixtures and never contact slither.io:
 python scripts/run_tests.py
 ```
 
-They cover 31 closed-loop modes, 35 takeover/input-lock checks, 42
+They cover 31 closed-loop modes, 35 takeover/input-lock checks, 41
 hunt/radar/UI checks, 14 launcher/guard/input-lock checks, 73 panel start/
 responsive/mobile checks, and a 5-enemy FPS benchmark. The launcher itself opens
 the live site as the product; the tests exercise the same guard function against

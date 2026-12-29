@@ -65,7 +65,7 @@
       mapVisited: state.mapVisited,
       mapCells: state.mapCells,
       mapTarget: state.mapTarget ? { x: state.mapTarget.x, y: state.mapTarget.y } : null,
-      range: state.settings.radarRange
+      range: TUNE.RADAR_RANGE
     };
   }
 
@@ -73,7 +73,7 @@
     var arena = arenaInfo();
     var threats = collectThreats(me, now);
     var selfBody = collectSelfBody(me);
-    var foods = collectFoods(me, Math.max(TUNE.FOOD_RANGE, state.settings.radarRange),
+    var foods = collectFoods(me, Math.max(TUNE.FOOD_RANGE, TUNE.RADAR_RANGE),
       TUNE.FOOD_RADAR_POINTS);
     var plan = choosePlan(me, threats, selfBody, foods, arena, now);
     if (!plan) return;
@@ -93,7 +93,7 @@
     var threats = collectThreats(me, now);
     threats.bodyPoints = buildBodyPoints(threats, null);
     var selfBody = collectSelfBody(me);
-    var foods = collectFoods(me, Math.max(TUNE.FOOD_RANGE, state.settings.radarRange),
+    var foods = collectFoods(me, Math.max(TUNE.FOOD_RANGE, TUNE.RADAR_RANGE),
       TUNE.FOOD_RADAR_POINTS);
     if (state.corpse && now >= state.corpse.until) state.corpse = null;
     mapSample(me, arena, now);

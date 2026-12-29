@@ -23,10 +23,10 @@ planner rewrite.
 
 ## Acceptance criteria
 
-- [ ] The change is behind a setting if it affects steering.
+- [ ] The change is behind a `TUNE` constant or safe default if it affects steering.
 - [ ] `python scripts/build.py --check` and `node --check dist/trainer.js` pass.
 - [ ] A deterministic scenario or assertion fails before and passes after.
-- [ ] Chrome and Edge suites pass (`31/31`, `35/35`, `42/42`, `14/14`, `73/73`).
+- [ ] Chrome and Edge suites pass (`31/31`, `35/35`, `41/41`, `14/14`, `73/73`).
 - [ ] A live result is recorded when the issue needs live evidence.
 - [ ] The launcher never starts a run; the trainer starts/restarts only from the explicit panel **Start run** / **Play again** button.
 

@@ -88,17 +88,6 @@
       '.actions{display:flex;gap:6px;margin-bottom:8px;}',
       '.check{display:flex;align-items:center;gap:6px;color:#93a9be;font-size:11px;margin:5px 0;cursor:pointer;}',
       'input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:#14b8a6;}',
-      'input[type=range]{--thumb:16px;flex:1;min-width:0;height:24px;margin:0;background:transparent;accent-color:#14b8a6;}',
-      'input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:#22384c;}',
-      'input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:var(--thumb);height:var(--thumb);',
-      'margin-top:calc((4px - var(--thumb)) / 2);border-radius:50%;background:#2dd4bf;border:2px solid #06201f;}',
-      'input[type=range]::-moz-range-track{height:4px;border-radius:999px;background:#22384c;}',
-      'input[type=range]::-moz-range-thumb{width:var(--thumb);height:var(--thumb);border-radius:50%;',
-      'background:#2dd4bf;border:2px solid #06201f;}',
-      '.slider{display:grid;grid-template-columns:52px minmax(0,1fr) 28px;align-items:center;gap:6px;',
-      'color:#93a9be;font-size:10px;margin:6px 0;}',
-      '.slider input{width:100%;min-width:0;}',
-      '.slider output{text-align:right;color:#cfe2f2;}',
       '.hint{margin-top:8px;padding-top:7px;border-top:1px solid #1b2a38;color:#5e7388;font-size:9px;line-height:1.7;}',
       '.hint kbd{display:inline-block;padding:0 3px;border:1px solid #2b4055;border-radius:3px;',
       'background:#0b141d;color:#8fa6bb;font:9px ui-monospace,monospace;}',
@@ -121,8 +110,6 @@
       '  .btn.ghost{flex:0 0 96px;}',
       '  .check{min-height:40px;margin:1px 0;gap:8px;font-size:12px;}',
       '  input[type=checkbox]{width:18px;height:18px;}',
-      '  .slider{grid-template-columns:64px minmax(0,1fr) 34px;gap:8px;margin:0;min-height:42px;font-size:11px;}',
-      '  input[type=range]{--thumb:22px;height:34px;}',
       '  .radarwrap{width:168px;height:168px;}',
       '  .tab{width:46px;height:46px;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));font-size:16px;}',
       '}',
@@ -164,18 +151,11 @@
       '    </div>',
       '    <div class="targetline" id="targetline">No hunt target</div>',
       '    <div class="mapline" id="mapline">Map \u2013</div>',
-      '    <div class="radarwrap">',
+      '    <div class="radarwrap" id="radarwrap">',
       '      <canvas class="radar" id="radar" width="220" height="220"></canvas>',
       '      <span class="radarlabel" id="radarlabel">2,400 unit radar</span>',
       '    </div>',
-      '    <label class="check"><input type="checkbox" id="autoArm"> Re-arm after death</label>',
-      '    <label class="check"><input type="checkbox" id="hunt"> Hunt snakes</label>',
-      '    <div class="slider"><span>Safety</span><input type="range" id="safety" min="4" max="40" step="1"><output id="safetyOut">18</output></div>',
-      '    <div class="slider"><span>Food pull</span><input type="range" id="foodPull" min="0" max="2" step="0.1"><output id="foodPullOut">1.2</output></div>',
-      '    <div class="slider"><span>Explore</span><input type="range" id="explore" min="0" max="1" step="0.1"><output id="exploreOut">0.6</output></div>',
-      '    <div class="slider"><span>Aggro</span><input type="range" id="aggression" min="0" max="2" step="0.1"><output id="aggressionOut">1.0</output></div>',
-      '    <div class="slider"><span>Radar</span><input type="range" id="radarRange" min="800" max="2400" step="100"><output id="radarRangeOut">2400</output></div>',
-      '    <label class="check"><input type="checkbox" id="boostEscape"> Allow gated boost</label>',
+      '    <label class="check"><input type="checkbox" id="radarToggle"> Radar</label>',
       '    <div class="hint"><kbd>Alt</kbd>+<kbd>B</kbd> panel &middot; <kbd>Alt</kbd>+<kbd>T</kbd> takeover<br><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> release</div>',
       '    <div class="note">Page input is locked. Start and steering stay in this panel.</div>',
       '  </div>',
@@ -198,7 +178,9 @@
     els.fps = shadow.getElementById('fps');
     els.clr = shadow.getElementById('clr');
     els.radar = shadow.getElementById('radar');
+    els.radarWrap = shadow.getElementById('radarwrap');
     els.radarlabel = shadow.getElementById('radarlabel');
+    els.radarToggle = shadow.getElementById('radarToggle');
     els.targetline = shadow.getElementById('targetline');
     els.mapline = shadow.getElementById('mapline');
     els.body = shadow.getElementById('body');
@@ -210,36 +192,16 @@
     els.startBtn = shadow.getElementById('startBtn');
     els.takeBtn = shadow.getElementById('takeBtn');
     els.releaseBtn = shadow.getElementById('releaseBtn');
-    els.autoArm = shadow.getElementById('autoArm');
-    els.safety = shadow.getElementById('safety');
-    els.safetyOut = shadow.getElementById('safetyOut');
-    els.foodPull = shadow.getElementById('foodPull');
-    els.foodPullOut = shadow.getElementById('foodPullOut');
-    els.explore = shadow.getElementById('explore');
-    els.exploreOut = shadow.getElementById('exploreOut');
-    els.boostEscape = shadow.getElementById('boostEscape');
-    els.hunt = shadow.getElementById('hunt');
-    els.aggression = shadow.getElementById('aggression');
-    els.aggressionOut = shadow.getElementById('aggressionOut');
-    els.radarRange = shadow.getElementById('radarRange');
-    els.radarRangeOut = shadow.getElementById('radarRangeOut');
-
-    els.safety.value = state.settings.safety;
-    els.safetyOut.textContent = state.settings.safety;
-    els.foodPull.value = state.settings.foodPull;
-    els.foodPullOut.textContent = Number(state.settings.foodPull).toFixed(1);
-    els.explore.value = state.settings.explore;
-    els.exploreOut.textContent = Number(state.settings.explore).toFixed(1);
-    els.hunt.checked = !!state.settings.hunt;
-    els.aggression.value = state.settings.aggression;
-    els.aggressionOut.textContent = Number(state.settings.aggression).toFixed(1);
-    els.radarRange.value = state.settings.radarRange;
-    els.radarRangeOut.textContent = Math.round(state.settings.radarRange);
-    els.boostEscape.checked = !!state.settings.boostEscape;
-    els.autoArm.checked = !!state.settings.autoArm;
     els.nickname.value = state.settings.nickname || '';
 
+    applyRadarVisibility();
     applySavedPosition();
+  }
+
+  function applyRadarVisibility() {
+    var on = !!state.settings.radar;
+    if (els.radarWrap) els.radarWrap.hidden = !on;
+    if (els.radarToggle) els.radarToggle.checked = on;
   }
 
   function hostZoom() {
@@ -373,48 +335,12 @@
     els.releaseBtn.addEventListener('click', function () {
       stopTakeover(false, 'panel release');
     });
-    els.autoArm.addEventListener('change', function () {
-      state.settings.autoArm = !!els.autoArm.checked;
+    els.radarToggle.addEventListener('change', function () {
+      state.settings.radar = !!els.radarToggle.checked;
       saveSettings();
-    });
-    els.hunt.addEventListener('change', function () {
-      state.settings.hunt = !!els.hunt.checked;
-      if (!state.settings.hunt) {
-        state.huntTarget = null;
-        state.huntTargetId = null;
-      }
-      saveSettings();
-    });
-    els.boostEscape.addEventListener('change', function () {
-      state.settings.boostEscape = !!els.boostEscape.checked;
-      saveSettings();
-    });
-    els.safety.addEventListener('input', function () {
-      state.settings.safety = clamp(num(els.safety.value, 18), 4, 40);
-      els.safetyOut.textContent = state.settings.safety;
-    });
-    els.safety.addEventListener('change', saveSettings);
-    els.foodPull.addEventListener('input', function () {
-      state.settings.foodPull = clamp(num(els.foodPull.value, 1), 0, 2);
-      els.foodPullOut.textContent = Number(state.settings.foodPull).toFixed(1);
-    });
-    els.foodPull.addEventListener('change', saveSettings);
-    els.explore.addEventListener('input', function () {
-      state.settings.explore = clamp(num(els.explore.value, DEFAULT_SETTINGS.explore), 0, 1);
-      els.exploreOut.textContent = Number(state.settings.explore).toFixed(1);
-    });
-    els.explore.addEventListener('change', saveSettings);
-    els.aggression.addEventListener('input', function () {
-      state.settings.aggression = clamp(num(els.aggression.value, 1), 0, 2);
-      els.aggressionOut.textContent = Number(state.settings.aggression).toFixed(1);
-    });
-    els.aggression.addEventListener('change', saveSettings);
-    els.radarRange.addEventListener('input', function () {
-      state.settings.radarRange = clamp(num(els.radarRange.value, TUNE.RADAR_RANGE), 800, TUNE.THREAT_RANGE);
-      els.radarRangeOut.textContent = Math.round(state.settings.radarRange);
+      applyRadarVisibility();
       drawRadar();
     });
-    els.radarRange.addEventListener('change', saveSettings);
     els.hdr.addEventListener('pointerdown', onDragStart);
 
     function clampMovedPanel() {
@@ -522,44 +448,20 @@
     }
     els.releaseBtn.disabled = !(state.takeover || state.armed);
 
-    els.autoArm.checked = !!state.settings.autoArm;
-    els.hunt.checked = !!state.settings.hunt;
-    els.boostEscape.checked = !!state.settings.boostEscape;
-    var active = shadow.activeElement;
-    if (active !== els.safety) {
-      els.safety.value = state.settings.safety;
-      els.safetyOut.textContent = state.settings.safety;
-    }
-    if (active !== els.foodPull) {
-      els.foodPull.value = state.settings.foodPull;
-      els.foodPullOut.textContent = Number(state.settings.foodPull).toFixed(1);
-    }
-    if (active !== els.explore) {
-      els.explore.value = state.settings.explore;
-      els.exploreOut.textContent = Number(state.settings.explore).toFixed(1);
-    }
-    if (active !== els.aggression) {
-      els.aggression.value = state.settings.aggression;
-      els.aggressionOut.textContent = Number(state.settings.aggression).toFixed(1);
-    }
-    if (active !== els.radarRange) {
-      els.radarRange.value = state.settings.radarRange;
-      els.radarRangeOut.textContent = Math.round(state.settings.radarRange);
-    }
-
+    applyRadarVisibility();
     drawRadar();
   }
 
   function drawRadar() {
     var canvas = els.radar;
-    if (!canvas) return;
+    if (!canvas || !state.settings.radar) return;
     var ctx = canvas.getContext('2d');
     if (!ctx) return;
     var w = canvas.width;
     var h = canvas.height;
     var cx = w / 2;
     var cy = h / 2;
-    var range = clamp(num(state.settings.radarRange, TUNE.RADAR_RANGE), 800, TUNE.THREAT_RANGE);
+    var range = TUNE.RADAR_RANGE;
     var scale = (Math.min(w, h) / 2 - 10) / range;
     if (els.radarlabel) {
       var rangeText = String(Math.round(range)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');

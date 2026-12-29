@@ -57,7 +57,7 @@ python tests/trainer/suites/test_modes.py
 # 35 takeover, release, transient reconnect, death-handling and permanent input-lock checks
 python tests/trainer/suites/test_takeover.py
 
-# 42 hunt, corpse-feast, radar, map/Explore and panel-control checks
+# 41 hunt, corpse-feast, radar toggle, map/frontier and removed-control checks
 python tests/trainer/suites/test_hunt_radar.py
 
 # 14 launcher guard checks: URL blocking, no auto-Play, cookie/social cleanup and input lock
@@ -155,7 +155,7 @@ and Edge channels:
 ```text
 test_modes.py       31/31 modes passed (Chrome and Edge)
 test_takeover.py    35/35 checks passed (Chrome and Edge)
-test_hunt_radar.py  42/42 checks passed (Chrome and Edge)
+test_hunt_radar.py  41/41 checks passed (Chrome and Edge)
 test_launcher.py    14/14 checks passed (Chrome and Edge)
 test_panel.py       73/73 checks passed (Chrome and Edge)
 bench.py             60 fps, 5 enemies x 120 points (Chrome and Edge)

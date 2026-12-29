@@ -180,11 +180,6 @@
   }
 
   function selectHuntTarget(me, threats, arena, now) {
-    if (!state.settings.hunt || state.settings.aggression <= 0) {
-      state.huntTargetId = null;
-      state.huntTarget = null;
-      return null;
-    }
     var selfLen = Math.max(0, num(me.sct, 0));
     if (selfLen < TUNE.HUNT_MIN_LEN) {
       state.huntTargetId = null;
@@ -220,7 +215,7 @@
       }
     }
 
-    var aggression = clamp(num(state.settings.aggression, 1), 0, 2);
+    var aggression = clamp(num(TUNE.AGGRESSION, 1), 0, 2);
     // Peer-sized prey is now fair game when it is slow or crossing. A snake
     // longer than the player is still rejected, and a head-on peer still
     // triggers the close-range bailout. The extra aggression goes into range,

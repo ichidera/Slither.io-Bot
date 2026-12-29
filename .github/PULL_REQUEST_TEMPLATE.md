@@ -26,8 +26,8 @@ evidence that motivated it.
 - [ ] Source edited under `src/trainer/`; generated `dist/trainer.js` rebuilt and left untracked.
 - [ ] `python scripts/build.py --check` passes.
 - [ ] `node --check dist/trainer.js` passes.
-- [ ] Full Chrome suite passes (`31/31`, `35/35`, `42/42`, `14/14`, `73/73` plus benchmark).
-- [ ] Full Edge suite passes (`31/31`, `35/35`, `42/42`, `14/14`, `73/73` plus benchmark).
+- [ ] Full Chrome suite passes (`31/31`, `35/35`, `41/41`, `14/14`, `73/73` plus benchmark).
+- [ ] Full Edge suite passes (`31/31`, `35/35`, `41/41`, `14/14`, `73/73` plus benchmark).
 - [ ] New behaviour has a focused failing-before/passing-after test.
 - [ ] Live result, if any, is recorded in `docs/performance.md`.
 - [ ] `CHANGELOG.md` updated for user-visible behaviour.
@@ -39,5 +39,6 @@ evidence that motivated it.
 
 If this touches steering, hunting or boost, explain how it preserves wall
 clearance, enemy-body clearance, input shielding and release/death handling.
-New behaviours should be behind a setting until measured, unless the change is a
-strict safety fix.
+New behaviours should be behind a `TUNE` constant or gated default until
+measured, unless the change is a strict safety fix; the panel exposes only the
+Radar on/off toggle.

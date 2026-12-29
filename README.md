@@ -19,13 +19,15 @@ slither.io.
 
 ![Trainer at 180 seconds](assets/screenshots/trainer/v040/headed/timeline/180s.png)
 
-> **Project status: experimental.** v0.4.0 has a radar, threat-aware steering,
-> food-density farming, corpse feasts, peer hunting, tail bait and a map
-> frontier. The current best headed live result is a **180 s** run that was
-> released while alive at trainer length `36`, displayed length/score `585`,
-> rank `51`, with `0` confirmed kills. Rank `1` and reliable live kills remain
-> open problems; see [Results](#results) and
-> [docs/performance.md](docs/performance.md).
+> **Project status: experimental.** v0.5.0 keeps the radar, threat-aware
+> steering, food-density farming, corpse feasts, peer hunting, tail bait and
+> map frontier, with a fixed survival-first policy that always hunts, always
+> re-arms after death and boosts automatically when the path is safe. The only
+> panel tuning option is a Radar on/off toggle. The current best headed live
+> result (v0.4.0) is a **180 s** run that was released while alive at trainer
+> length `36`, displayed length/score `585`, rank `51`, with `0` confirmed
+> kills. Rank `1` and reliable live kills remain open problems; see
+> [Results](#results) and [docs/performance.md](docs/performance.md).
 
 > **Responsible use:** this is a research project about planning and collision
 > avoidance. It is not affiliated with Slither.io or Lowtech Studios. Using bots
@@ -41,18 +43,25 @@ slither.io.
   short rollout with turn-rate limits and a control-lag model.
 - **Threat radar:** heads, predicted head motion, enemy body points and walls
   inside `2,400` units. Time-to-collision, closest approach, crowd pressure and
-  faster-chaser checks decide whether a head is actually dangerous.
+  faster-chaser checks decide whether a head is actually dangerous. The fixed
+  `2,400`-unit view renders only while the Radar toggle is on; the planner
+  always watches the full range.
 - **Body-aware safety:** enemy bodies are collected even when their heads are
   outside the threat radius. The locked target's body gets priority in the body
   budget.
-- **Hunting and peer traps:** chase, cut, coil, tail bait and gated boost bursts.
-  Prey up to the trainer's own length is eligible when it is slower or crossing.
-  A fast peer that closes head-on is dropped early instead of traded.
+- **Hunting and peer traps:** always-on chase, cut, coil, tail bait and gated
+  boost bursts. Prey up to the trainer's own length is eligible when it is
+  slower or crossing. A fast peer that closes head-on is dropped early instead
+  of traded. Boost bursts remain automatic and path-safety gated.
 - **Feeding and feasts:** food lanes, local pellet-density weighting, large
   pellets and timed corpse sites. Food pull is cut to `8%` while a hunt is live.
 - **Map exploration:** a coarse visited grid, coverage percentage and nearest
-  unvisited frontier. The **Explore** slider controls the vote; safety always has
-  the final say.
+  unvisited frontier. A fixed frontier vote keeps the sweep alive when the local
+  farm is thin; safety always has the final say.
+- **Fixed optimal policy:** the planner uses one tuned survival-first line:
+  always hunt, always re-arm after death, and boost when path-safe. There are
+  no safety, food-pull, explore, aggression, radar-range or boost-permission
+  controls; the only tuning option is the Radar on/off toggle.
 - **Panel-owned start:** the panel shows an explicit **Start run** control on
   the start screen and **Play again** after a run ends. A click invokes the
   game's own start callback, optionally copies a persisted nickname, blocks
@@ -146,14 +155,12 @@ are handled by the panel's input shield.
 | **Start run / Play again** | Explicitly invokes the game's own start callback from a user click. Hidden while a snake is live; never triggers automatically on launch, death or a timer. |
 | **Take over** | Starts steering the live snake. If no snake is live, it arms and waits for the next live run. |
 | **Release** | Stops steering and restores the game's own input handlers. Page input stays locked to the panel. |
-| **Re-arm after death** | Keeps the trainer armed after a death. The next run still requires an explicit **Start run / Play again** click. |
-| **Hunt snakes** | Enables target selection and hunting. |
-| **Safety** | Extra clearance in world units around every obstacle. |
-| **Food pull** | Pellet attraction strength. `0` disables farming. |
-| **Explore** | Map-frontier vote when no hunt or feast is active. |
-| **Aggro** | Hunt range and commitment. `0` disables hunting. |
-| **Radar range** | Rendered radar radius, `800` to `2,400` units. |
-| **Allow gated boost** | Permits short boosts for a clear escape or a gated cut-off. It never boosts just to chase food. |
+| **Radar** | Shows or hides the local `2,400`-unit radar view. The planner always uses the full range, and steering is unchanged when the radar is hidden. |
+
+The trainer always re-arms after a death; the next run still requires an
+explicit **Start run / Play again** click. Hunting, feeding, map exploration,
+safety clearance and path-gated boosts are fixed policy, not user settings.
+The only persisted tuning option is the Radar toggle.
 
 Hotkeys: `Alt+B` show/hide the panel, `Alt+T` take over/release,
 `Alt+Shift+X` emergency release.
@@ -252,7 +259,7 @@ Current deterministic coverage:
 ```text
 test_modes.py       31/31 closed-loop modes
 test_takeover.py    35/35 takeover/input-lock checks
-test_hunt_radar.py  42/42 hunt/radar/map/UI checks
+test_hunt_radar.py  41/41 hunt/radar/map/UI checks
 test_launcher.py    14/14 launcher/guard/input-lock checks
 test_panel.py       73/73 start/responsive/mobile touch checks
 bench.py            60 fps with five enemies x 120 points

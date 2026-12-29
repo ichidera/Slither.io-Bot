@@ -102,7 +102,7 @@
     }
 
     var foodScore = 0;
-    if (ctx.foods.length && state.settings.foodPull > 0) {
+    if (ctx.foods.length && TUNE.FOOD_PULL > 0) {
       for (var p = 0; p + 1 < path.length; p += 2) {
         var px = path[p];
         var py = path[p + 1];
@@ -116,7 +116,7 @@
           }
         }
       }
-      foodScore *= state.settings.foodPull;
+      foodScore *= TUNE.FOOD_PULL;
       var foodScale = ctx.huntTarget ? TUNE.HUNT_FOOD_SCALE : 1;
       // Do not trade a safe escape line for a pellet. During an urgent dodge
       // food has almost no vote; otherwise a ring of food can pull the snake
@@ -135,7 +135,7 @@
         var align = Math.cos(angleDiff(targetHeading, la));
         if (align > 0.2) lane += lfood.w * align * (1 - lfd / TUNE.FOOD_RANGE);
       }
-      lane *= state.settings.foodPull;
+      lane *= TUNE.FOOD_PULL;
       score += lane * TUNE.FOOD_LANE_WEIGHT * foodScale;
       foodScore += lane;
     }
@@ -291,7 +291,7 @@
 
   function choosePlan(me, threats, selfBody, foods, arena, now) {
     var selfR = snakeRadius(me);
-    var safety = state.settings.safety;
+    var safety = TUNE.SAFETY;
     var baseSpeed = Math.max(TUNE.SPEED_MIN, num(me.sp, 5.5) * TUNE.SPEED_MULT);
     var speed = state.boost ? TUNE.BOOST_SPEED : baseSpeed;
     var base = num(me.ang, state.heading);
@@ -527,7 +527,7 @@
 
     var mapWeight = 0;
     if (mapInfo && !target && !state.corpse &&
-        state.settings.explore > 0 && !modeDanger.urgent &&
+        TUNE.EXPLORE > 0 && !modeDanger.urgent &&
         modeDanger.level <= 0.55) {
       var nearFood = 0;
       for (i = 0; i < foods.length; i++) {
@@ -535,7 +535,7 @@
       }
       // A dense local farm is already the best use of time. The frontier
       // becomes a real vote only when the nearby field is thin.
-      mapWeight = state.settings.explore *
+      mapWeight = TUNE.EXPLORE *
         clamp(0.9 - nearFood * 0.02, 0.25, 0.9);
     }
 
@@ -551,7 +551,7 @@
       huntTarget: target,
       maneuver: target ? target.maneuver : null,
       huntSide: target ? target.huntSide : 1,
-      aggression: clamp(num(state.settings.aggression, 1), 0, 2),
+      aggression: clamp(num(TUNE.AGGRESSION, 1), 0, 2),
       escape: modeDanger.urgent || modeDanger.level > 0.55 || bodyCaution,
       emergency: !!(danger.urgent && danger.nearest && danger.nearest.d < 340),
       danger: modeDanger,
@@ -614,7 +614,7 @@
     if (bodyCaution || modeDanger.urgent) mode = 'escape';
     else if (modeDanger.level > 0.55) mode = 'danger';
     else if (target) mode = target.maneuver;
-    else if (state.corpse && state.settings.foodPull > 0) mode = 'feast';
+    else if (state.corpse && TUNE.FOOD_PULL > 0) mode = 'feast';
     else if (best.foodScore > 0.5) mode = 'farm';
     else if (mapWeight > 0) mode = 'explore';
 
@@ -643,7 +643,7 @@
       boost = false;
       state.boostUntil = 0;
     }
-    if (!boost && state.settings.boostEscape && now > state.boostCooldownUntil) {
+    if (!boost && now > state.boostCooldownUntil) {
       if (mode === 'escape' && best.minClear >= 0 &&
           best.minClear < TUNE.BOOST_CLEAR &&
           best.minWall > 60 && num(me.sct, 0) >= 3) {
@@ -666,7 +666,7 @@
     }
     // Gated cut-off boost. This is only for a smaller, isolated target and
     // only when the current path is clear; it is never used to chase food.
-    if (!boost && target && state.settings.boostEscape &&
+    if (!boost && target &&
         now > state.cutBoostCooldownUntil && mode === 'cut' &&
         target.d > 120 && target.d < 540 && num(me.sct, 0) >= 12 &&
         best.minClear > 20 && best.minWall > 120 &&
@@ -681,7 +681,7 @@
     // A slower target that is being run down is a legitimate boost case.
     // Without it a near-peer chase can take ten seconds and let the target
     // leave the area, which is the opposite of an aggressive hunting style.
-    if (!boost && target && state.settings.boostEscape && mode === 'chase' &&
+    if (!boost && target && mode === 'chase' &&
         now > state.chaseBoostCooldownUntil && target.d > 140 && target.d < 680 &&
         target.speed < baseSpeed * 0.98 && num(me.sct, 0) >= 16 &&
         best.minClear > 24 && best.minWall > 120 &&
@@ -697,7 +697,7 @@
     // boost the trainer can follow one for thirty seconds while it grows,
     // which is not hunting. Close the gap, get ahead, then let the target
     // run into the body we have already placed across its path.
-    if (!boost && target && state.settings.boostEscape && mode !== 'escape' &&
+    if (!boost && target && mode !== 'escape' &&
         now > state.huntBoostCooldownUntil &&
         (mode === 'cut' || mode === 'chase' || mode === 'coil' || mode === 'hunt') &&
         target.d > 110 && target.d < TUNE.HUNT_MAX_DIST * 1.15 &&

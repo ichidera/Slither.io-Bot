@@ -38,7 +38,7 @@
     return;
   }
 
-  var VERSION = '0.4.0';
+  var VERSION = '0.5.0';
   var STORAGE_KEY = 'slitherTrainer.settings.v1';
   var TAU = Math.PI * 2;
   var START_NICK_MAX = 24;
@@ -49,6 +49,12 @@
   // The planner is a risk-adjusted expected-value search. Survival is a hard
   // constraint; growth and kills are scored only on paths that stay clear.
   var TUNE = {
+    // Fixed planner policy. The panel exposes only the radar display toggle;
+    // every run uses the same survival-first, always-hunting line.
+    SAFETY: 18,            // extra clearance around obstacles
+    FOOD_PULL: 1.15,       // pellet attraction strength
+    EXPLORE: 0.6,          // map-frontier vote when calm
+    AGGRESSION: 1.2,       // hunt range and commitment
     HORIZON: 1.4,          // rollout seconds
     STEPS: 15,             // rollout samples
     CONTROL_LAG: 0.24,     // server/control delay before a new turn applies
@@ -155,14 +161,7 @@
   };
 
   var DEFAULT_SETTINGS = {
-    safety: 18,
-    foodPull: 1.15,
-    explore: 0.6,
-    hunt: true,
-    aggression: 1.2,
-    radarRange: 2400,
-    boostEscape: true,
-    autoArm: true,
+    radar: true,
     nickname: '',
     x: null,
     y: null
@@ -209,14 +208,7 @@
         s[k] = (saved[k] === undefined) ? DEFAULT_SETTINGS[k] : saved[k];
       }
     }
-    s.safety = clamp(num(s.safety, DEFAULT_SETTINGS.safety), 4, 40);
-    s.foodPull = clamp(num(s.foodPull, DEFAULT_SETTINGS.foodPull), 0, 2);
-    s.explore = clamp(num(s.explore, DEFAULT_SETTINGS.explore), 0, 1);
-    s.hunt = (s.hunt === undefined) ? DEFAULT_SETTINGS.hunt : !!s.hunt;
-    s.aggression = clamp(num(s.aggression, DEFAULT_SETTINGS.aggression), 0, 2);
-    s.radarRange = clamp(num(s.radarRange, DEFAULT_SETTINGS.radarRange), 800, TUNE.THREAT_RANGE);
-    s.boostEscape = !!s.boostEscape;
-    s.autoArm = !!s.autoArm;
+    s.radar = (s.radar === undefined) ? DEFAULT_SETTINGS.radar : !!s.radar;
     s.nickname = String(s.nickname === null || s.nickname === undefined ? '' : s.nickname)
       .slice(0, START_NICK_MAX);
     s.x = (s.x === null || s.x === undefined || s.x === '') ? null : num(s.x, null);
@@ -227,14 +219,7 @@
   function saveSettings() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        safety: state.settings.safety,
-        foodPull: state.settings.foodPull,
-        explore: state.settings.explore,
-        hunt: state.settings.hunt,
-        aggression: state.settings.aggression,
-        radarRange: state.settings.radarRange,
-        boostEscape: state.settings.boostEscape,
-        autoArm: state.settings.autoArm,
+        radar: state.settings.radar,
         nickname: state.settings.nickname,
         x: state.settings.x,
         y: state.settings.y

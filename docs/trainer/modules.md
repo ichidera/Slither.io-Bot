@@ -18,14 +18,14 @@ there is no second runtime with different behaviour.
 
 | Source | Responsibility |
 | --- | --- |
-| `core/00-foundation.js` | version, planner constants, persisted settings, math helpers, shared state |
+| `core/00-foundation.js` | version, fixed planner policy constants, minimal persisted settings (`radar`, nickname, panel position), math helpers, shared state |
 | `world/10-world.js` | game-state readers: arena, self, threats, enemy bodies, food, corpse clusters, kill confirmation |
 | `world/15-map.js` | coarse visited grid, sample trail, coverage metric, calm-area frontier heading |
 | `strategy/20-hunt.js` | hunt target selection, peer rules, equal-size tail bait, danger assessment, open-sector choice |
 | `strategy/25-feed.js` | food-cluster density pass and value weighting |
 | `strategy/30-planner.js` | rollout evaluation, collision/wall scoring, food lanes, hunt maneuvers, boost gates |
 | `interface/40-control.js` | input writes, release, snapshots, control/sample ticks |
-| `interface/50-panel.js` | shadow-DOM panel, responsive/touch layout, nickname, start/action controls, radar, status and map readout |
+| `interface/50-panel.js` | shadow-DOM panel, responsive/touch layout, nickname, start/action controls, radar toggle/canvas, status and map readout |
 | `interface/55-start.js` | explicit panel-to-game start bridge, nickname sync, pending/duplicate-click guard |
 | `interface/60-input.js` | permanent page-input lock, takeover/release, auto-arm, hotkeys |
 | `runtime/70-main.js` | animation loop, session lifecycle, public API, boot (top frame only) |
@@ -83,8 +83,9 @@ margins.
   value rather than distance alone.
 - A grid-based density pass boosts tight pellet streams and corpse clusters
   without an O(n^2) scan.
-- Default food pull is `1.15`; food attraction is cut to `8%` while a hunt is
-  live so a dense farm ring cannot pull the snake off a committed kill.
+- Food pull is fixed at `TUNE.FOOD_PULL` (`1.15`); food attraction is cut to
+  `8%` while a hunt is live so a dense farm ring cannot pull the snake off a
+  committed kill.
 - Large pellets and corpse sites keep super-linear value; a detected corpse
   cluster still creates a timed feast mode of up to `12 s`.
 - A no-target frame below `30` units of clearance arms a `900 ms` body caution
@@ -92,6 +93,10 @@ margins.
   committing to a close cut.
 
 ## Hunting layer
+
+Hunting is always enabled, auto-arm after death is always on, and boost bursts
+are automatic when their clearance/wall gates pass. Only the radar display has
+a panel toggle.
 
 - Deliberate hunts still reject snakes longer than the player.
 - Peer-sized prey (up to `100%` of the player's length) is now eligible when it
@@ -140,6 +145,6 @@ python scripts/run_tests.py
 The runner rebuilds `dist/trainer.js` before executing the suites.
 
 It covers closed-loop hunt/escape/tail/map scenarios, 35 takeover and
-input-locking checks, 42 corpse/radar/UI checks, 14 launcher/guard checks, 73
+input-locking checks, 41 corpse/radar/UI checks, 14 launcher/guard checks, 73
 panel start/responsive/mobile checks, and a synthetic 5-enemy FPS budget. Live
 runs remain server-dependent and are not asserted by the offline suite.

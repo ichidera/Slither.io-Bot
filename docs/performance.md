@@ -18,6 +18,13 @@ spawns, keep feeding, take safe kills, and eventually reach rank `1`. The
 best-observed v0.4.0 run is `180.8 s`, released while alive, with trainer length
 `36`, displayed length/score `585`, rank `51` and `0` confirmed kills.
 
+v0.5.0 removes the panel tuning sliders and fixes the v0.4.0 default policy
+(always hunt, always re-arm after death, safety `18`, food pull `1.15`, explore
+`0.6`, aggression `1.2`, automatic path-gated boosts). No separate v0.5.0 live
+run has been recorded yet; the fixed defaults are numerically identical to the
+v0.4.0 results below. The only remaining panel tuning option is the Radar
+display toggle, which does not change steering.
+
 ---
 
 ## Result states
@@ -117,7 +124,7 @@ headless driver results are not comparable and are not listed here.
 | Full-map coverage | The map layer works, but live runs under crowd pressure still spend most of their time in a local farm. A feast-cooldown experiment did not fix it and was reverted. |
 | Crowded spawns | Random spawns can place eight or more heads nearby before the snake has grown. Some runs end before the planner has room to operate. |
 | Fast peer head-on | The fast-peer bailout is implemented and tested; a live peer ram has not yet been isolated as a confirmed save. |
-| Deterministic live comparison | A single run cannot separate planner quality from server population. Use matched settings and repeat runs when comparing changes. |
+| Deterministic live comparison | A single run cannot separate planner quality from server population. v0.5.0 removes user settings (only the radar display toggles); repeat runs with the fixed policy when comparing changes. |
 
 ---
 
@@ -140,7 +147,7 @@ death captures are ignored by git and should not be committed.
 Use this template when adding a result:
 
 ```text
-Build:        v0.4.0 <short commit or bundle hash>
+Build:        v0.5.0 <short commit or bundle hash>
 Browser:      headed Chrome/Edge <version>
 Server:       <population bucket or server id if available>
 Duration:     <seconds>
@@ -151,7 +158,7 @@ Rank:         <rank> of <population>
 Kills:        <confirmed>
 Map:          <percent, visited/total cells>
 Death:        <wall / head / body / crowd / boosted peer / unknown>
-Notes:        <settings changed, notable hunt or takeover event>
+Notes:        <notable hunt or takeover event; policy is fixed in v0.5.0>
 ```
 
 Remove unrelated local paths, personal data and uncurated logs before adding the

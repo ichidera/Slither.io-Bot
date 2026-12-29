@@ -1,9 +1,9 @@
-# Trainer testing and the v0.4.0 hunting/map update
+# Trainer testing and the v0.5.0 fixed-policy panel update
 
 This document covers the browser-injectable trainer in `src/trainer/`, the
 desktop launcher in `src/launcher/`, its offline Playwright tests in
 `tests/trainer/`, the v0.2.1 body-visibility fix, the v0.3.0 hunting/safety
-changes, and the v0.4.0 peer/map/feed changes.
+changes, the v0.4.0 peer/map/feed changes, and the v0.5.0 fixed-policy panel.
 
 The trainer bundle still does **not** launch a browser, navigate, reconnect, or
 start a run automatically. Its only game-start path is the explicit user press
@@ -16,7 +16,27 @@ contact slither.io.
 
 ---
 
-## Panel start, touch and mobile checks (Unreleased)
+## v0.5.0 fixed-policy panel checks
+
+The v0.5.0 panel exposes only a **Radar** on/off toggle as a tuning option.
+`tests/trainer/suites/test_hunt_radar.py` now runs `41` checks and verifies:
+
+- the rendered radar range is fixed at `2,400` units and the planner collects
+  with the same fixed range;
+- turning the radar toggle off hides the radar canvas/label and skips radar
+  drawing; turning it back on restores the display without changing steering;
+- the removed controls (Safety, Food pull, Explore, Aggro, Radar range, Re-arm
+  after death, Hunt snakes, Allow gated boost) are absent from the panel;
+- persisted settings contain only `radar`, `nickname` and panel position, and
+  the panel still starts, takes over, releases and reports map/radar readouts.
+
+The default policy values are numerically the same as v0.4.0, so the closed-loop
+suite still passes `31/31` modes without changes. Permanent auto-arm is covered
+by the takeover suite, which still passes `35/35`.
+
+---
+
+## Panel start, touch and mobile checks (v0.5.0)
 
 `tests/trainer/fixtures/start.html` and `tests/trainer/suites/test_panel.py`
 cover the panel-owned start boundary and responsive/touch layout:
@@ -260,7 +280,7 @@ Individual suites:
 | --- | --- |
 | `python tests/trainer/suites/test_modes.py` | 31 closed-loop scenarios: walls, head-on, crossing, hunting, peer/equal prey, evasive pressure, tail-bait, corpse feast, map exploration, radar, and four body regressions. |
 | `python tests/trainer/suites/test_takeover.py` | 35 takeover/release, transient reconnect, death handling, handler restoration, permanent input-lock and panel-drag checks. |
-| `python tests/trainer/suites/test_hunt_radar.py` | 42 hunt/cut/kill, feast, radar range/drawing, map/Explore, arena-jitter and panel-control checks. |
+| `python tests/trainer/suites/test_hunt_radar.py` | 41 hunt/cut/kill, feast, fixed radar range/toggle, map/frontier, arena-jitter and removed-control checks. |
 | `python tests/trainer/suites/test_launcher.py` | 14 launcher guard checks: URL classification, no auto-Play, reject-only cookie cleanup, dynamic social removal, tab input locking and panel usability. |
 | `python tests/trainer/suites/test_panel.py` | 73 panel start/Play again, nickname, pending, armed-takeover, no-auto-restart and responsive/mobile touch/layout checks, including slither.io's scaled `0.7` viewport. |
 | `python tests/trainer/suites/bench.py` | Planner FPS with five enemies and 120 points each. |
@@ -293,7 +313,7 @@ run with the installed Chrome 155 channel and rerun with Edge 158.0.4370.45.
 ```text
 test_modes.py       31/31 modes passed (Chrome and Edge)
 test_takeover.py    35/35 checks passed (Chrome and Edge)
-test_hunt_radar.py  42/42 checks passed (Chrome and Edge)
+test_hunt_radar.py  41/41 checks passed (Chrome and Edge)
 test_launcher.py    14/14 checks passed (Chrome and Edge)
 test_panel.py       73/73 checks passed (Chrome and Edge)
 bench.py            60 fps, 5 enemies x 120 points (Chrome and Edge)
